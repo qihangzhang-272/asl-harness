@@ -18,9 +18,19 @@ MERMAID_CANDIDATE = re.compile(r'(?im)^[ \t>]*(?:`{3,}|~{3,})[ \t]*mermaid\b')
 
 FLOWCHART_HEADER = re.compile(r'^(?:flowchart|flowchart-v2|flowchart-elk|graph)(?:\s+(?P<dir>[A-Za-z]+))?\s*;?\s*$')
 FLOWCHART_DIRECTIONS = {'LR', 'RL', 'TD', 'TB', 'BT'}
-FLOWCHART_ARROW = re.compile(
-    r'(?:<-->|o--o|x--x|-\.+->|-\.+-|==+>|===+|-->|---|\+--\+|--o|--x|~~~|~~|-\.-)'
+FLOWCHART_VALID_ARROW = re.compile(
+    r'^(?:<-{2,}>|-{2,}>|-{3,}|o-{2,}o|x-{2,}x|-{2,}[ox]'
+    r'|<={2,}>|={2,}>|={3,}|o={2,}o|x={2,}x|={2,}[ox]'
+    r'|<-\.+->|-\.+->|-\.+-|o-\.+-o|x-\.+-x|-\.+-[ox]'
+    r'|~{3,})$'
 )
+FLOWCHART_INLINE_CLOSERS = {
+    '--': re.compile(r'^(?:-{2,}>|-{3,}|-{2,}[ox])$'),
+    '==': re.compile(r'^(?:={2,}>|={3,}|={2,}[ox])$'),
+    '-.': re.compile(r'^(?:\.+->|\.+-[ox]?)$'),
+}
+FLOWCHART_OP_RUN = re.compile(r'[<>=~.-]+')
+IDENT_CHAR = re.compile(r'[A-Za-z0-9_\u4e00-\u9fff]')
 SEQUENCE_KEYWORDS = re.compile(
     r'^(?:participant|actor|create\s+(?:participant|actor)|destroy|box|end|autonumber|'
     r'activate|deactivate|note\b|alt\b|else\b|opt\b|loop\b|par\b|and\b|critical\b|'
@@ -238,6 +248,183 @@ def _check_balanced_delimiters(line: str, line_no: int, *, allow_asymmetric_flag
     return None
 
 
+def _strip_quoted_strings(text: str) -> str:
+    out: list[str] = []
+    in_quote = False
+    escaped = False
+    for ch in text:
+        if in_quote:
+            if escaped:
+                escaped = False
+            elif ch == '\\':
+                escaped = True
+            elif ch == '"':
+                in_quote = False
+            out.append(' ')
+        elif ch == '"':
+            in_quote = True
+            out.append(' ')
+        else:
+            out.append(ch)
+    return ''.join(out)
+
+
+def _strip_state_label(stmt: str) -> str:
+    """Return the structural prefix of a stateDiagram line before any unquoted ':' label."""
+    in_quote = False
+    escaped = False
+    i = 0
+    n = len(stmt)
+    while i < n:
+        ch = stmt[i]
+        if in_quote:
+            if escaped:
+                escaped = False
+            elif ch == '\\':
+                escaped = True
+            elif ch == '"':
+                in_quote = False
+            i += 1
+            continue
+        if ch == '"':
+            in_quote = True
+            i += 1
+            continue
+        if ch == ':':
+            if stmt[i:i + 3] == ':::':
+                i += 3
+                continue
+            return stmt[:i].rstrip()
+        i += 1
+    return stmt
+
+
+def _mask_flowchart_statement(stmt: str, line_no: int) -> tuple[str, str | None]:
+    """Replace quoted text, node-label interiors, asymmetric flags, and pipe labels with spaces (preserving offsets)."""
+    chars = list(stmt)
+    n = len(stmt)
+    in_quote = False
+    escaped = False
+    matching = {']': '[', ')': '(', '}': '{'}
+    openers = {'[', '(', '{'}
+    stack: list[str] = []
+    i = 0
+    while i < n:
+        ch = stmt[i]
+        if in_quote:
+            chars[i] = ' '
+            if escaped:
+                escaped = False
+            elif ch == '\\':
+                escaped = True
+            elif ch == '"':
+                in_quote = False
+            i += 1
+            continue
+        if ch == '"':
+            in_quote = True
+            chars[i] = ' '
+            i += 1
+            continue
+        if not stack and ch == '|':
+            end = stmt.find('|', i + 1)
+            if end == -1:
+                return '', f'Parse error on line {line_no}: 未闭合的边标签 |...|'
+            for j in range(i, end + 1):
+                chars[j] = ' '
+            i = end + 1
+            continue
+        if not stack and ch == '>' and i > 0 and IDENT_CHAR.match(stmt[i - 1]):
+            # Mermaid asymmetric flag node: id>Label]
+            close_idx = stmt.find(']', i + 1)
+            if close_idx != -1:
+                for j in range(i, close_idx + 1):
+                    chars[j] = ' '
+                i = close_idx + 1
+                continue
+        if ch in openers:
+            stack.append(ch)
+            chars[i] = ' '
+        elif ch in matching:
+            if stack and stack[-1] == matching[ch]:
+                stack.pop()
+            chars[i] = ' '
+        elif stack:
+            chars[i] = ' '
+        i += 1
+    return ''.join(chars), None
+
+
+def _flowchart_operator_tokens(skeleton: str) -> list[tuple[int, int, str]]:
+    tokens: list[tuple[int, int, str]] = []
+    n = len(skeleton)
+    for match in FLOWCHART_OP_RUN.finditer(skeleton):
+        start, end = match.start(), match.end()
+        raw = match.group(0)
+        # Single '-' or '.' flanked by identifier chars belongs to a node ID (e.g. skill-a, v1.0).
+        if raw in {'-', '.'} and start > 0 and end < n and IDENT_CHAR.match(skeleton[start - 1]) and IDENT_CHAR.match(skeleton[end]):
+            continue
+        # Attach optional leading/trailing 'o' or 'x' markers for Mermaid circle/cross arrow heads.
+        if start > 0 and skeleton[start - 1] in {'o', 'x'} and raw.startswith(('--', '==', '-.-')):
+            if start - 1 == 0 or not IDENT_CHAR.match(skeleton[start - 2]):
+                start -= 1
+        if end < n and skeleton[end] in {'o', 'x'} and raw.endswith(('--', '==', '.-')):
+            if end + 1 == n or not IDENT_CHAR.match(skeleton[end + 1]):
+                end += 1
+        tokens.append((start, end, skeleton[start:end]))
+    return tokens
+
+
+def _validate_flowchart_arrows(stmt: str, line_no: int) -> str | None:
+    skeleton, err = _mask_flowchart_statement(stmt, line_no)
+    if err:
+        return err
+    tokens = _flowchart_operator_tokens(skeleton)
+    spans: list[tuple[int, int]] = []
+    idx = 0
+    while idx < len(tokens):
+        start, end, tok = tokens[idx]
+        if tok in FLOWCHART_INLINE_CLOSERS:
+            closer_re = FLOWCHART_INLINE_CLOSERS[tok]
+            # Look ahead for matching inline-label closing arrow (allowing single '-' or '.' punctuation in prose).
+            found_closer = None
+            probe = idx + 1
+            while probe < len(tokens):
+                p_start, p_end, p_tok = tokens[probe]
+                if closer_re.fullmatch(p_tok):
+                    found_closer = probe
+                    break
+                if p_tok in {'-', '.'}:
+                    probe += 1
+                    continue
+                return f'Parse error on line {line_no}: 无效的连线箭头 {p_tok!r}'
+            if found_closer is None:
+                return f'Parse error on line {line_no}: 无效的连线箭头 {tok!r}'
+            spans.append((start, tokens[found_closer][1]))
+            idx = found_closer + 1
+            continue
+        if FLOWCHART_VALID_ARROW.fullmatch(tok):
+            spans.append((start, end))
+            idx += 1
+            continue
+        return f'Parse error on line {line_no}: 无效的连线箭头 {tok!r}'
+
+    for span_start, span_end in spans:
+        if not stmt[:span_start].strip():
+            return f'Parse error on line {line_no}: 连线缺少起点节点'
+        after = stmt[span_end:].lstrip()
+        if after.startswith('|'):
+            pipe_end = after.find('|', 1)
+            if pipe_end == -1:
+                return f'Parse error on line {line_no}: 未闭合的边标签 |...|'
+            after = after[pipe_end + 1:].lstrip()
+        if not after:
+            return f'Parse error on line {line_no}: 连线缺少终点节点'
+        if after[0] in '[{(':
+            return f'Parse error on line {line_no}: 连线目标缺少节点标识，遇到 {after[0]!r}'
+    return None
+
+
 def _validate_flowchart(body: list[tuple[int, str]]) -> str | None:
     subgraph_depth = 0
     for line_no, line in body:
@@ -258,23 +445,10 @@ def _validate_flowchart(body: list[tuple[int, str]]) -> str | None:
         stmt = line.rstrip(';').strip()
         if not stmt:
             continue
-        # Check leading dangling arrow
-        if FLOWCHART_ARROW.match(stmt):
-            return f'Parse error on line {line_no}: 连线缺少起点节点'
-        # Check trailing dangling arrow or arrow immediately followed by bracket/brace/paren without node id
-        for match in FLOWCHART_ARROW.finditer(stmt):
-            after = stmt[match.end():].lstrip()
-            # Skip optional |label| after arrow
-            if after.startswith('|'):
-                pipe_end = after.find('|', 1)
-                if pipe_end == -1:
-                    return f'Parse error on line {line_no}: 未闭合的边标签 |...|'
-                after = after[pipe_end + 1:].lstrip()
-            if not after:
-                return f'Parse error on line {line_no}: 连线缺少终点节点'
-            if after[0] in '[{(':
-                return f'Parse error on line {line_no}: 连线目标缺少节点标识，遇到 {after[0]!r}'
         err = _check_balanced_delimiters(stmt, line_no, allow_asymmetric_flag=True)
+        if err:
+            return err
+        err = _validate_flowchart_arrows(stmt, line_no)
         if err:
             return err
     if subgraph_depth != 0:
@@ -349,11 +523,16 @@ def _validate_mermaid_source(source: str, *, unclosed: bool = False) -> str | No
     if matched_header in {'stateDiagram', 'stateDiagram-v2'}:
         brace_depth = 0
         for line_no, line in body:
-            if line.rstrip(';').strip().endswith('-->'):
+            stmt = line.rstrip(';').strip()
+            if not stmt:
+                continue
+            head = _strip_state_label(stmt)
+            if head.endswith('-->'):
                 return f'Parse error on line {line_no}: 状态转移缺少目标状态'
-            if re.search(r'-->\s*[\[\{\(]', line) and not re.search(r'-->\s*\[\*\]', line):
+            if re.search(r'-->\s*[\[\{\(]', head) and not re.search(r'-->\s*\[\*\]', head):
                 return f'Parse error on line {line_no}: 状态转移目标语法无效'
-            brace_depth += line.count('{') - line.count('}')
+            structural = _strip_quoted_strings(head)
+            brace_depth += structural.count('{') - structural.count('}')
             if brace_depth < 0:
                 return f"Parse error on line {line_no}: 多余的 '}}'"
         if brace_depth != 0:
@@ -389,7 +568,7 @@ def _validate_documents_syntax(pending: list[dict]) -> dict:
                     'message': message,
                     'action': '修正 Mermaid 原文，重新提交；不要绕过校验。',
                 })
-    return {'ok': not errors, 'rendered': count - len(errors), 'validated': count - len(errors), 'mode': 'syntax', 'errors': errors}
+    return {'ok': not errors, 'rendered': 0, 'validated': count - len(errors), 'mode': 'syntax', 'errors': errors}
 
 
 def _validate_documents_electron(pending: list[dict]) -> dict:
@@ -425,6 +604,8 @@ def _validate_documents_electron(pending: list[dict]) -> dict:
     if result.returncode or not report.get('ok'):
         errors = report.get('errors') or [{'file': pending[0]['file'], 'message': '渲染器未返回成功'}]
         _raise_mermaid_failed(pending, errors)
+    report.setdefault('validated', report['rendered'])
+    report.setdefault('mode', 'electron')
     return report
 
 
@@ -439,19 +620,19 @@ def _raise_mermaid_failed(pending: list[dict], errors: list[dict]) -> None:
 
 
 def validate_documents(documents: list[dict], *, mode: str | None = None) -> dict:
+    selected = (mode or os.environ.get('ASL_HARNESS_MERMAID_MODE', 'syntax')).strip().lower()
     pending = [
         d for d in documents
         if d['file'].lower().endswith(('.mmd', '.mermaid')) or MERMAID_CANDIDATE.search(d['text'])
     ]
     if not pending:
-        return {'ok': True, 'rendered': 0, 'validated': 0, 'mode': 'syntax', 'errors': []}
+        return {'ok': True, 'rendered': 0, 'validated': 0, 'mode': selected, 'errors': []}
     if len(pending) > 256:
         raise HarnessError('MERMAID_DOCUMENT_TOO_LARGE', '一次最多检查 256 个含图文档，请拆分后重新提交')
     for document in pending:
         if len(document['text'].encode('utf-8')) > 1024 * 1024:
             raise HarnessError('MERMAID_DOCUMENT_TOO_LARGE', f"含图文档超过 1 MB，请拆分后重新提交：{document['file']}")
 
-    selected = (mode or os.environ.get('ASL_HARNESS_MERMAID_MODE', 'syntax')).strip().lower()
     if selected == 'electron':
         return _validate_documents_electron(pending)
 

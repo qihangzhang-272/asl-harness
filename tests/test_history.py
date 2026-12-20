@@ -184,7 +184,9 @@ def test_restore_previews_and_revalidates_mode_structure_without_touching_skills
         restore_mode(root, 'creator-studio', original, expected='old')
     assert failure.value.code == 'EDIT_STALE'
     result = restore_mode(root, 'creator-studio', original, expected=expected)
-    assert result['diagrams']['rendered'] == 1
+    assert result['diagrams']['validated'] == 1
+    assert result['diagrams']['rendered'] == 0
+    assert result['diagrams']['mode'] == 'syntax'
     assert '# creator-studio' in document.read_text(encoding='utf-8')
     assert result['history']['revision'] not in {original, current}
     assert git(root, 'rev-parse', result['history']['revision'] + '^') == current

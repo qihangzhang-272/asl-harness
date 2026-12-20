@@ -211,6 +211,12 @@ def _scan_authored_material(root: Path, scan_roots: list[Path] | None = None) ->
     return tuple(sorted(generated))
 
 
+def _workflow_files(directory: Path, environment: Path) -> tuple[Path, ...]:
+    if not directory.is_dir():
+        return ()
+    return _package_files(directory, environment)
+
+
 @dataclass(frozen=True)
 class Skill:
     id: str
@@ -229,6 +235,7 @@ class Mode:
     capabilities: tuple[dict, ...] | None = None
     architecture: dict | None = None
     api_version: str = MODE_API_VERSION
+    workflow_files: tuple[Path, ...] = ()
 
 
 def _read_skill(package: Path, skill_id: str, environment: Path, *, source_text: str | None = None) -> Skill:
@@ -324,7 +331,7 @@ def validate_architecture(value, allowed=None):
         raise HarnessError('MODE_INVALID', str(error)) from error
 
 
-def _read_mode(package: Path, mode_id: str) -> Mode:
+def _read_mode(package: Path, mode_id: str, environment: Path | None = None) -> Mode:
     document = _read_nonempty(package / "MODE.md", f"Mode {mode_id}/MODE.md")
     authored = load_yaml(package / "mode.yaml")
     metadata = authored.get("metadata")
@@ -345,7 +352,10 @@ def _read_mode(package: Path, mode_id: str) -> Mode:
         or len(skills) != len(set(skills))
     ):
         if authored.get('apiVersion') != MODE_API_VERSION:
-            issue = f'apiVersion：当前只支持 {MODE_API_VERSION}；请核对文件或升级 Mode 定义'
+            if authored.get('apiVersion') == 'asl-wep/v0.3.0':
+                issue = f'apiVersion：当前只支持 {MODE_API_VERSION}；检测到旧版 asl-wep/v0.3.0，请升级为 {MODE_API_VERSION} 并补充 spec.architecture（或通过 mode.history.restore / mode.import 迁移旧快照）'
+            else:
+                issue = f'apiVersion：当前只支持 {MODE_API_VERSION}；请核对文件或升级 Mode 定义'
         elif authored.get('kind') != 'ModeProjection':
             issue = 'kind 必须是 ModeProjection'
         elif not isinstance(metadata, dict) or set(metadata) != {'id'} or metadata.get('id') != mode_id:
@@ -367,6 +377,7 @@ def _read_mode(package: Path, mode_id: str) -> Mode:
         capabilities=validate_capabilities(spec.get("capabilities")),
         architecture=validate_architecture(spec.get('architecture')),
         api_version=authored['apiVersion'],
+        workflow_files=_workflow_files(package / "workflows", environment or package.parent.parent),
     )
 
 
@@ -459,7 +470,7 @@ def _read_catalog_entries(root: Path):
                     if area == 'skills':
                         skills[skill.id] = skill
                 elif area == 'modes':
-                    mode = _read_mode(package, _safe_id(package.name, 'Mode directory name'))
+                    mode = _read_mode(package, _safe_id(package.name, 'Mode directory name'), root)
                     modes[mode.id] = mode
                 elif area == 'candidates':
                     _read_nonempty(package / 'SOURCE.md', f'Candidate {package.name}/SOURCE.md')
@@ -468,9 +479,37 @@ def _read_catalog_entries(root: Path):
                 issues.append(_read_issue(kind, package, error))
         if area in LIFECYCLE_AREAS:
             cultivation[area] = tuple(names)
+    workflows: list[str] = []
+    workflows_dir = root / 'workflows'
+    if workflows_dir.exists() or workflows_dir.is_symlink():
+        try:
+            _read_local_path(workflows_dir)
+            if not workflows_dir.is_dir():
+                raise HarnessError('RESOURCE_INVALID', 'workflows 必须是完整的本地目录')
+            for entry in sorted(workflows_dir.iterdir(), key=lambda item: item.name):
+                try:
+                    _read_local_path(entry)
+                    if entry.is_dir():
+                        for path in _package_paths(entry):
+                            _read_local_path(path)
+                    generated.update(_scan_authored_material(root, [entry]))
+                    if entry.is_file():
+                        if (
+                            entry.name not in GENERATED_FILES
+                            and not entry.name.endswith(GENERATED_FILE_SUFFIXES)
+                            and entry.name not in VCS_DIRECTORIES
+                        ):
+                            workflows.append(entry.relative_to(root).as_posix())
+                    elif entry.is_dir() and entry.name not in (GENERATED_DIRECTORIES | VCS_DIRECTORIES):
+                        for item in _package_files(entry, root):
+                            workflows.append(item.relative_to(root).as_posix())
+                except (HarnessError, OSError, UnicodeError, TypeError, ValueError, RecursionError) as error:
+                    issues.append(_read_issue('workflow', entry, error))
+        except (HarnessError, OSError, UnicodeError, TypeError, ValueError, RecursionError) as error:
+            issues.append(_read_issue('workflow', workflows_dir, error))
     if (not skills or not modes) and not issues:
         raise HarnessError('ENVIRONMENT_INVALID', 'Environment requires formal Skills and Modes')
-    return skills, modes, cultivation, tuple(sorted(generated)), issues
+    return skills, modes, cultivation, tuple(sorted(generated)), issues, tuple(sorted(workflows))
 
 
 @dataclass(frozen=True)
@@ -484,6 +523,7 @@ class Workspace:
     warnings: tuple[dict, ...]
     git_commit: str
     issues: tuple[dict, ...] = ()
+    workflows: tuple[str, ...] = ()
 
     @property
     def environment_id(self) -> str:
@@ -525,13 +565,18 @@ class Workspace:
         skills: dict[str, Skill] = {}
         modes: dict[str, Mode] = {}
         issues = []
+        workflows: tuple[str, ...] = ()
         if read_only:
             if mode_id is not None:
                 raise HarnessError('ENVIRONMENT_INVALID', '只读目录不接受 Mode 选择；请选择严格的 Mode 读取')
-            skills, modes, cultivation, generated, issues = _read_catalog_entries(resolved)
+            skills, modes, cultivation, generated, issues, workflows = _read_catalog_entries(resolved)
         elif mode_id is None:
             cultivation = _read_lifecycle_areas(resolved)
             generated = _scan_authored_material(resolved)
+            workflows = tuple(
+                path.relative_to(resolved).as_posix()
+                for path in _workflow_files(resolved / "workflows", resolved)
+            )
             for package in sorted(skills_root.iterdir(), key=lambda item: item.name):
                 if package.is_dir():
                     skill_id = _safe_id(package.name, "Skill directory name")
@@ -539,7 +584,7 @@ class Workspace:
             for package in sorted(modes_root.iterdir(), key=lambda item: item.name):
                 if package.is_dir():
                     identifier = _safe_id(package.name, "Mode directory name")
-                    modes[identifier] = _read_mode(package, identifier)
+                    modes[identifier] = _read_mode(package, identifier, resolved)
             if not skills or not modes:
                 raise HarnessError("ENVIRONMENT_INVALID", "Environment requires formal Skills and Modes")
         else:
@@ -547,7 +592,7 @@ class Workspace:
             mode_id = _safe_id(mode_id, "Mode id")
             if not (modes_root / mode_id).is_dir():
                 raise HarnessError("MODE_NOT_ACTIVE", f"Mode is not active: {mode_id}")
-            modes[mode_id] = _read_mode(modes_root / mode_id, mode_id)
+            modes[mode_id] = _read_mode(modes_root / mode_id, mode_id, resolved)
             pending = list(modes[mode_id].skill_roots)
             while pending:
                 skill_id = pending.pop(0)
@@ -575,6 +620,7 @@ class Workspace:
                 else ()
             ),
             git_commit=_git_commit(resolved),
+            workflows=workflows,
         )
         if read_only:
             workspace._isolate_invalid_graph(issues)
@@ -692,7 +738,7 @@ class Workspace:
         mode = self.modes.get(mode_id)
         if mode is None:
             raise HarnessError("MODE_NOT_ACTIVE", f"Mode is not active: {mode_id}")
-        paths = [self.root / "PROFILE.md", mode.path / "MODE.md", mode.path / "mode.yaml"]
+        paths = [self.root / "PROFILE.md", mode.path / "MODE.md", mode.path / "mode.yaml", *mode.workflow_files]
         for skill_id in self.mode_skill_ids(mode_id):
             paths.extend(self.skills[skill_id].files)
         digest = hashlib.sha256()
@@ -722,9 +768,14 @@ class Workspace:
                     "id": mode.id,
                     "document": mode.document,
                     "skills": list(self.mode_skill_ids(mode.id)),
+                    "workflowFiles": [
+                        path.relative_to(mode.path).as_posix()
+                        for path in mode.workflow_files
+                    ],
                 }
                 for mode in self.modes.values()
             ],
+            "workflows": list(self.workflows),
             "cultivation": {
                 directory: list(names) for directory, names in self.cultivation.items()
             },

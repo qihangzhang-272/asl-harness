@@ -149,7 +149,9 @@ def test_profile_real_mermaid_gate_and_cli_readback(tmp_path, capsys):
     assert documents(root)['document'] == previous['document']
     request['document'] = '# 偏好\n```mermaid\nflowchart LR\n A[结论] --> B[证据]\n```\n'
     result = management.edit(root, request)
-    assert result['diagrams']['rendered'] == 1
+    assert result['diagrams']['validated'] == 1
+    assert result['diagrams']['rendered'] == 0
+    assert result['diagrams']['mode'] == 'syntax'
     assert main(['environment.documents', '--workspace', str(root)]) == 0
     assert json.loads(capsys.readouterr().out)['document'] == request['document']
 

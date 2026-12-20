@@ -36,7 +36,8 @@ def smoke_core(app: Path, smoke: Path) -> None:
     ]
     for identifier, text in (("unicode-smoke", document), ("invalid-smoke", "```mermaid\nflowchart LR\n A -->[\n```\n")):
         check = subprocess.run(command, input=json.dumps({"operation": "mode.save", "id": identifier, "document": text,
-                                "skills": ["source-research"], "architecture": {"shared": ["source-research"], "paradigms": []}}, ensure_ascii=False).encode("utf-8"), capture_output=True, timeout=70)
+                                "skills": ["source-research"], "architecture": {"shared": ["source-research"], "paradigms": []}}, ensure_ascii=False).encode("utf-8"), capture_output=True, timeout=70,
+                               env={**os.environ, "ASL_HARNESS_MERMAID_MODE": "electron"})
         output = check.stdout.decode("utf-8", errors="replace")
         try:
             report = json.loads(output)

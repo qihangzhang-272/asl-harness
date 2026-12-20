@@ -178,7 +178,7 @@ def test_ordinary_repository_route_adopts_then_organizes_without_rewriting_skill
                'architecture': {'shared': [], 'paradigms': [{'id': 'sources', 'title': '材料研究',
                    'description': '阅读原始材料回答问题', 'skills': ['reading'], 'edges': []}]}}
     code, checked, _ = edit(request, True)
-    assert code == 0 and checked['diagrams']['rendered'] == 1
+    assert code == 0 and checked['diagrams']['validated'] == 1 and checked['diagrams']['rendered'] == 0 and checked['diagrams']['mode'] == 'syntax'
     assert not (root / 'modes/research').exists()
     code, saved, _ = edit(request)
     assert code == 0 and saved['history']['status'] == 'not-repository'

@@ -94,7 +94,9 @@ def test_cli_returns_rewrite_feedback_and_accepts_corrected_resubmission(tmp_pat
     monkeypatch.setattr('sys.stdin', io.StringIO(json.dumps(request)))
     assert main(['environment.edit', '--workspace', str(root)]) == 0
     accepted = json.loads(capsys.readouterr().out)
-    assert accepted['diagrams']['rendered'] == 1
+    assert accepted['diagrams']['validated'] == 1
+    assert accepted['diagrams']['rendered'] == 0
+    assert accepted['diagrams']['mode'] == 'syntax'
     assert target.read_text(encoding='utf-8') == request['document'] + '\n'
 
 
@@ -221,7 +223,8 @@ def test_syntax_validator_works_without_electron_and_accepts_asl_annotations(tmp
     )
     report = mermaid.validate_documents([{'file': 'MODE.md', 'text': valid_doc}])
     assert report['ok'] is True
-    assert report['rendered'] == 1
+    assert report['validated'] == 1
+    assert report['rendered'] == 0
     assert report['mode'] == 'syntax'
 
     for bad_label, bad_doc in [
@@ -234,3 +237,48 @@ def test_syntax_validator_works_without_electron_and_accepts_asl_annotations(tmp
         with pytest.raises(HarnessError, match='Parse error') as exc:
             mermaid.validate_documents([{'file': f'{bad_label}.md', 'text': bad_doc}])
         assert exc.value.code == 'MERMAID_RENDER_FAILED', bad_label
+
+
+def test_mermaid_syntax_gate_matches_mermaid12_control_samples():
+    from asl_harness import mermaid
+
+    valid_samples = [
+        ('state-label-with-brace', 'stateDiagram-v2\n  A: a label with { braces\n  A --> B: transition { label\n'),
+        ('state-composite-valid', 'stateDiagram-v2\n  state "My { State" as s1 {\n    [*] --> Inner\n  }\n'),
+        ('state-triple-gt', 'stateDiagram-v2\n  A >>> B\n'),
+        ('empty-subgraph', 'flowchart LR\n  subgraph empty_g\n  end\n'),
+        ('cn-and-asl-annotations', 'flowchart LR\n  %% asl-layout {"nodes":{"skill_a":{"x":1,"y":2}}}\n  %% asl-bind skill_a ["a"]\n  skill_a["中文节点（含括号）"] -->|输出| skill_b["终点"]\n'),
+        ('parallel-chain', 'flowchart LR\n  A --> B & C --> D\n'),
+        ('inline-labels', 'flowchart LR\n  A -- 第一步 --> B\n  B -. 虚线说明 .-> C\n  C == 加粗说明 ==> D\n'),
+        ('long-and-bidir-arrows', 'flowchart LR\n  A ---> B\n  B <--> C\n  C o--o D\n  D x--x E\n  E ~~~ F\n'),
+        ('flag-and-link-id', 'flowchart LR\n  a>Flag label] e1@--> b["箭头 --->>> 在引号内"]\n'),
+        ('sequence-note-parens', 'sequenceDiagram\n  Note right of A: hello (world)\n  A->>B: ping\n  B-->>A: pong\n'),
+    ]
+    for label, src in valid_samples:
+        report = mermaid.validate_documents([{'file': f'{label}.mmd', 'text': src}])
+        assert report['ok'] is True, label
+        assert report['validated'] == 1, label
+        assert report['rendered'] == 0, label
+        assert report['mode'] == 'syntax', label
+
+    invalid_samples = [
+        ('triple-gt-arrow', 'flowchart LR\n  A --->>> B\n'),
+        ('double-gt-arrow', 'flowchart LR\n  A -->> B\n'),
+        ('thick-double-gt', 'flowchart LR\n  A ==>> B\n'),
+        ('dotted-double-gt', 'flowchart LR\n  A -.->-> B\n'),
+        ('double-lt-arrow', 'flowchart LR\n  A <<--> B\n'),
+        ('single-dash-arrow', 'flowchart LR\n  A -> B\n'),
+        ('lt-dash-arrow', 'flowchart LR\n  A <-- B\n'),
+        ('double-tilde', 'flowchart LR\n  A ~~ B\n'),
+        ('inline-bad-closer', 'flowchart LR\n  A -- text --->>> B\n'),
+        ('unclosed-node-bracket', 'flowchart LR\n  A[unclosed --> B\n'),
+        ('unclosed-quote', 'flowchart LR\n  A["unclosed] --> B\n'),
+        ('misspelled-diagram-type', 'flowchar LR\n  A --> B\n'),
+        ('sequence-unclosed-alt', 'sequenceDiagram\n  alt ok\n    A->>B: hi\n'),
+        ('state-unclosed-block', 'stateDiagram-v2\n  state A {\n    B --> C\n'),
+    ]
+    for label, src in invalid_samples:
+        with pytest.raises(HarnessError) as exc:
+            mermaid.validate_documents([{'file': f'{label}.mmd', 'text': src}])
+        assert exc.value.code == 'MERMAID_RENDER_FAILED', label
+

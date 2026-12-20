@@ -338,7 +338,10 @@ def _execute(args: argparse.Namespace) -> dict:
     workspace = Workspace.open(args.workspace, mode_id=getattr(args, "mode", None))
     if args.command == "workspace.validate":
         from .mermaid import validate_packages
-        diagrams = validate_packages([m.path for m in workspace.modes.values()] + [s.path for s in workspace.skills.values()])
+        packages = [m.path for m in workspace.modes.values()] + [s.path for s in workspace.skills.values()]
+        if (workspace.root / "workflows").is_dir():
+            packages.append(workspace.root / "workflows")
+        diagrams = validate_packages(packages)
         return {"ok": True, **workspace.summary(), "diagrams": diagrams}
     if args.command == "state":
         return {"ok": True, **workspace.state()}

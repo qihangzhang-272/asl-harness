@@ -211,8 +211,13 @@ def _mode_instructions(workspace: Workspace, mode_id: str) -> str:
                 meta_lines.append(f"{label}：{val}")
         meta_block = ('\n' + '\n'.join(meta_lines) + '\n') if meta_lines else '\n'
         patterns.append(f"#### {item['title']}\n\n{item['description']}{meta_block}\n技能：{', '.join(item['skills'])}\n{relations}")
+    workflow_docs = [path.relative_to(mode.path).as_posix() for path in mode.workflow_files]
+    workflow_docs_block = (
+        f"\n\nMode 内补充工作流文档（位于 `modes/{mode_id}/workflows/`）："
+        + "、".join(f"`{doc}`" for doc in workflow_docs)
+    ) if workflow_docs else ''
     architecture_text = ('### Workflows\n\n支持在同一 Mode 下按场景选择并逐步培养多条具名可选 Workflow（从核心主链自然生长出分支与变体）；不把所有任务锁死进单一线性管道，也不在 Harness 中引入第二调度器。\n\n'
-        + '\n\n'.join(patterns) + '\n\n通用能力（各 Workflow 按需使用）：' + ', '.join(architecture.get('shared', []))) if flow_key is not None else ''
+        + '\n\n'.join(patterns) + '\n\n通用能力（各 Workflow 按需使用）：' + ', '.join(architecture.get('shared', [])) + workflow_docs_block) if flow_key is not None else workflow_docs_block.lstrip()
     if MANAGED_START in architecture_text or MANAGED_END in architecture_text:
         raise HarnessError('HOST_INSTRUCTION_COLLISION', 'Mode architecture contains ASL markers')
     return f"""## ASL current Mode: {mode_id}

@@ -41,7 +41,7 @@ environment/
 ├── PROFILE.md          # 精简的显式个人上下文与长期边界
 ├── skills/             # 正式能力池；每项 Skill 只保存一份本地真源
 ├── modes/              # Mode 定义（只引用与组织 Skill，不复制 Skill 正文）
-├── workflows/          # 可选；声明式多 Workflow 文档或说明（非运行态）
+├── workflows/          # 可选；跨 Mode 共享的声明式工作流参考文档（非运行态；纳入 workspace.validate 与 environment.catalog，不随单 Mode 投影或便携导出）
 ├── candidates/         # 培养区：来源或方向未定的候选能力（不进入活动面）
 ├── trials/             # 培养区：完整隔离试用的 Skill 包（不自动晋升）
 ├── feedback/           # 用户明确表达的长期反馈记录
@@ -49,7 +49,8 @@ environment/
 ```
 
 红线约束：
-1. 拒绝旧活动遗留面：`workspace.yaml` 与 `.asl/runs` 均触发 `LEGACY_LAYOUT_PRESENT`；允许可选的声明式 `workflows/` 目录，但同样受 Secret 与生成缓存扫描约束。
+1. 拒绝旧活动遗留面：`workspace.yaml` 与 `.asl/runs` 均触发 `LEGACY_LAYOUT_PRESENT`；允许可选的声明式 `workflows/` 目录，但同样受 Secret、生成缓存与 Mermaid 校验约束。
+   - **Environment 根级 `workflows/` 生命周期与分发边界**：用于存放跨 Mode 共享的工作流参考文档与方法说明；纳入 `workspace.validate`（Secret / 缓存 / Mermaid 扫描）与 `environment.catalog` 可见性（只读模式下对坏条目或 Secret 做 `issues` 隔离）；**明确不随单个 Mode 投影到宿主，也不随单个 Mode 的 `mode.export` / `mode.import` 便携包导出**。
 2. Secret 文件（`.env`、`.env.*` 除 `.env.example` 外、`id_rsa`、`id_ed25519`、`.key`/`.pem`/`.p12`/`.pfx`）禁止进入活动 Environment，触发 `SECRET_FILE_PRESENT`。
 3. 缓存与依赖目录（`__pycache__`、`node_modules`、`.pytest_cache`、`.mypy_cache`、`.ruff_cache`）由统一过滤模块 `fs_filter.py` 识别并告警，不纳入包指纹或投影副本。
 
@@ -84,7 +85,7 @@ skills/<skill-id>/
 modes/<mode-id>/
 ├── MODE.md             # 场景边界、工作方式与原生 Mermaid 关系图（图示真源）
 ├── mode.yaml           # 机器读取的最小 Mode 投影与多 Workflow 架构定义
-└── workflows/          # 可选：该 Mode 下的声明式 Workflow 说明文档
+└── workflows/          # 可选：该 Mode 下的声明式 Workflow 说明文档（纳入 Mode sourceFingerprint、host.verify 漂移检测、environment.catalog / mode.files、Mermaid 校验、宿主 Mode 指令列表与 mode.export/import 便携包）
 ```
 
 `mode.yaml` 最小契约（统一采用 `apiVersion: asl-wep/v0.4.0`，已移除历史 `v0.3.0` 兼容分支）：
@@ -142,6 +143,6 @@ spec:
 ## 7. Agent 管理接口与写入门控边界
 
 1. **同源入口**：UI（DSH 原生插件与共享画板 `packages/asl-canvas`）与 Agent 共用同一 `asl-harness` CLI，先通过 `cli.describe` 与 `environment.catalog` 读取最新契约与指纹。
-2. **指纹与协作锁**：所有更新必须携带读取时的 `expected` 指纹，过期拒绝覆盖；受控写入通过用户运行时缓存目录（`ASL_HARNESS_LOCK_DIR` / `LOCALAPPDATA/asl-harness/locks` / `~/.cache/asl-harness/locks`）中的协作锁串行化，避免污染仓库根目录。
+2. **指纹与协作锁**：所有更新必须携带读取时的 `expected` 指纹，过期拒绝覆盖；受控写入通过合作式写锁串行化，避免污染仓库根目录。锁目录解析优先级：`ASL_HARNESS_LOCK_DIR` > 当前用户运行时缓存目录（Windows：`%LOCALAPPDATA%/asl-harness/locks`；POSIX：`$XDG_CACHE_HOME/asl-harness/locks` 或 `~/.cache/asl-harness/locks`）> 系统临时目录回退。当锁目录路径被普通文件占坑或不可写时，明确返回 `LOCK_DIR_UNAVAILABLE` 并附精确路径与原因。
 3. **轻量确定性 Mermaid 门控**：含 Mermaid 的文档保存默认执行内置纯 Python 轻量语法校验（毫秒级、零 Electron GUI 进程、零 Crashpad 风险），可靠拦截空图、未闭合代码块、未知图头、悬空连线、断块及非法语句，同时完整兼容 `%% asl-layout` / `%% asl-bind` 注释。完整 Electron 离线渲染仅作为显式 opt-in（`ASL_HARNESS_MERMAID_MODE=electron`），不作为 CLI 默认阻断门禁。
 4. **授权边界**：组织 Mode 不等于授权修改 Skill 正文、脚本或资料；修改 Skill 内容前须在当前 Host 向用户说明具体文件与影响并获明确确认。发布、付费、登录、删除与外部写入仍归当前 Host 原生授权边界。
