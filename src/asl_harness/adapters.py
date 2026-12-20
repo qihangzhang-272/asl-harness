@@ -11,8 +11,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+from .fs_filter import ignore_generated
 from .map_schema import architecture_flow_key, architecture_flows
-from .workspace import GENERATED_DIRECTORIES, HarnessError, Workspace, package_fingerprint
+from .workspace import HarnessError, Workspace, package_fingerprint
 
 
 MANAGED_START = "<!-- ASL:MODE START -->"
@@ -23,13 +24,11 @@ HOST_LAYOUTS = {
     "codex-app": {"skillRoot": ".agents/skills", "instructionFile": "AGENTS.md"},
     "claude-code": {"skillRoot": ".claude/skills", "instructionFile": "CLAUDE.md"},
     "deepseek-harness": {"skillRoot": ".dsh/skills", "instructionFile": "AGENTS.md"},
-    "workbuddy": {"skillRoot": ".codebuddy/skills", "instructionFile": ".codebuddy/CODEBUDDY.md"},
 }
 HOST_DISPLAY_NAMES = {
     "codex-app": "Codex App",
     "claude-code": "Claude Code",
     "deepseek-harness": "DeepSeek Harness",
-    "workbuddy": "WorkBuddy",
 }
 RUNTIME_REQUIREMENTS = re.compile(
     r"(?mi)^(?:##[ \t]+(?:运行依赖|环境检查|Runtime (?:dependencies|requirements))\b|-[ \t]+Runtime dependencies:)"
@@ -97,10 +96,6 @@ def _copy_marker(path: Path) -> dict | None:
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return None
     return value if isinstance(value, dict) else None
-
-
-def _ignore_generated(_directory: str, names: list[str]) -> set[str]:
-    return {name for name in names if name in GENERATED_DIRECTORIES or name == ".git"}
 
 
 def _managed_target_matches(project: Path, item: dict, environment: Path) -> bool:
@@ -180,7 +175,7 @@ def _project_skill(
                 projection = "junction"
         if projection == "copy":
             shutil.copytree(
-                source, target, symlinks=False, ignore=_ignore_generated
+                source, target, symlinks=False, ignore=ignore_generated
             )
             _write_copy_marker(target, workspace, mode_id, skill_id, fingerprint)
     return {

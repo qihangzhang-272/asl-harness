@@ -13,6 +13,7 @@ from uuid import uuid4
 
 import yaml
 
+from .fs_filter import ignore_generated_and_secrets
 from .workspace import HarnessError, Workspace, package_fingerprint
 from .hooks import hook_config
 from .adapters import _mode_instructions
@@ -23,30 +24,6 @@ PRESET_MARKER = ".asl-preset-projection.json"
 HOOK_CONFIG_FILE = "asl-hooks.json"
 HOOK_BRIDGE_PACKAGE = "@deepseek-ai/dsh-hooks-codex"
 TOP_LEVEL_ROW = re.compile(r"(?ms)^- id: (?P<id>[^\r\n]+)\r?\n.*?(?=^- id: |\Z)")
-GENERATED_DIRECTORIES = {
-    ".git",
-    ".hg",
-    ".mypy_cache",
-    ".pytest_cache",
-    ".ruff_cache",
-    ".svn",
-    "__pycache__",
-    "node_modules",
-}
-GENERATED_FILES = {".DS_Store", "Thumbs.db"}
-
-
-def _ignore_generated(_directory: str, names: list[str]) -> set[str]:
-    ignored = {
-        name
-        for name in names
-        if name in GENERATED_DIRECTORIES
-        or name in GENERATED_FILES
-        or name.endswith((".pyc", ".pyo"))
-        or name == ".env"
-        or (name.startswith(".env.") and name != ".env.example")
-    }
-    return ignored
 
 
 def _replace_top_level_row(text: str, row_id: str, replacement: str) -> str:
@@ -285,7 +262,7 @@ def export_preset(
     backup = target.with_name(f".asl-backup-{staging_suffix}")
     keep_backup = bool(old_marker and old_marker.get("version") == 2)
     try:
-        shutil.copytree(base, temporary, symlinks=False, ignore=_ignore_generated)
+        shutil.copytree(base, temporary, symlinks=False, ignore=ignore_generated_and_secrets)
         skill_root = temporary / "skills"
         if skill_root.exists():
             shutil.rmtree(skill_root)
@@ -295,7 +272,7 @@ def export_preset(
                 workspace.skills[skill_id].path,
                 skill_root / skill_id,
                 symlinks=False,
-                ignore=_ignore_generated,
+                ignore=ignore_generated_and_secrets,
             )
 
         composition_path = temporary / "agent.cordis.yml"

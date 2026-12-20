@@ -13,7 +13,8 @@ from .adapters import (
     MANAGED_START, MANAGED_END, _mode_instructions, _render_managed_block,
     _write_bytes_atomic, _is_junction,
 )
-from .sync import _rollback_paths, _ignore_generated
+from .fs_filter import ignore_generated
+from .sync import _rollback_paths
 from .workspace import HarnessError, Workspace, package_fingerprint
 
 
@@ -153,7 +154,7 @@ def sync_user(workspace: Workspace, mode_id: str, host: str, *, check: bool = Fa
             if target.exists():
                 shutil.rmtree(target)
             if item["action"] != "remove":
-                shutil.copytree(workspace.skills[item["skill"]].path, target, ignore=_ignore_generated)
+                shutil.copytree(workspace.skills[item["skill"]].path, target, ignore=ignore_generated)
         _write_bytes_atomic(paths["instructions"], rendered.encode("utf-8"))
         _write_bytes_atomic(paths["manifest"], (json.dumps(record, ensure_ascii=False, indent=2) + "\n").encode())
     return {**report, "status": "removed" if remove else "synced", "needsSync": False}

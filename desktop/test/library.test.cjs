@@ -197,7 +197,7 @@ test("recent locations are references only and invalid saved locations are filte
     assert.deepEqual(data.libraries, [root]);
     assert.equal(data.lastLibrary, root);
     assert.ok(!JSON.stringify(data).includes("SKILL.md"));
-    const target = { project: temp, host: "workbuddy", mode: "creator-studio" };
+    const target = { project: temp, host: "codex-app", mode: "creator-studio" };
     await writePreferences(file, { ...data, targets: [target], repositories: ["https://github.com/example/skills"] });
     const restored = await readPreferences(file);
     assert.deepEqual(restored.targets, [target]);

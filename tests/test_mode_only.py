@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
+import yaml
 
 import asl_harness.adapters as adapters
 from asl_harness.adapters import HOST_LAYOUTS, project_mode, verify_mode_projection
@@ -55,16 +56,39 @@ def _mode(
         root / "modes" / mode_id / "MODE.md",
         f"# {mode_id}\n\n这是一个覆盖长期工作的广域工作场。\n",
     )
+    # Compute transitive closure from existing local SKILL.md files for v0.4.0 architecture coverage.
+    closure: list[str] = []
+    pending = list(skills)
+    while pending:
+        sid = pending.pop(0)
+        if sid in closure:
+            continue
+        closure.append(sid)
+        skill_file = root / "skills" / sid / "SKILL.md"
+        if skill_file.is_file():
+            text = skill_file.read_text(encoding="utf-8")
+            if text.startswith("---\n"):
+                header = text.split("---\n", 2)[1]
+                meta = yaml.safe_load(header) or {}
+                reqs = ((meta.get("metadata") or {}).get("asl") or {}).get("requires") or []
+                for req in reqs:
+                    if isinstance(req, str) and req not in closure:
+                        pending.append(req)
     roots = "\n".join(f"    - {item}" for item in skills)
+    shared = "\n".join(f"      - {item}" for item in closure)
     _write(
         root / "modes" / mode_id / "mode.yaml",
-        f"""apiVersion: asl-wep/v0.3.0
+        f"""apiVersion: asl-wep/v0.4.0
 kind: ModeProjection
 metadata:
   id: {mode_id}
 spec:
   skills:
 {roots}
+  architecture:
+    shared:
+{shared}
+    workflows: []
 """,
     )
 
@@ -146,7 +170,7 @@ def test_mode_rejects_permissions_and_other_non_projection_fields(tmp_path: Path
     root = _environment(tmp_path)
     _write(
         root / "modes" / "creator-studio" / "mode.yaml",
-        """apiVersion: asl-wep/v0.3.0
+        """apiVersion: asl-wep/v0.4.0
 kind: ModeProjection
 metadata:
   id: creator-studio
@@ -162,6 +186,25 @@ spec:
     assert captured.value.code == "MODE_INVALID"
     assert 'mode.yaml' in str(captured.value)
     assert 'spec' in str(captured.value)
+
+
+def test_mode_rejects_removed_v03_api_version(tmp_path: Path) -> None:
+    root = _environment(tmp_path)
+    _write(
+        root / "modes" / "creator-studio" / "mode.yaml",
+        """apiVersion: asl-wep/v0.3.0
+kind: ModeProjection
+metadata:
+  id: creator-studio
+spec:
+  skills:
+    - creator
+""",
+    )
+    with pytest.raises(HarnessError) as captured:
+        Workspace.open(root)
+    assert captured.value.code == "MODE_INVALID"
+    assert 'asl-wep/v0.4.0' in str(captured.value)
 
 
 def test_workspace_requires_all_lifecycle_areas(tmp_path: Path) -> None:
@@ -940,20 +983,53 @@ def test_runtime_notes_in_source_are_not_missed(tmp_path: Path) -> None:
     assert "creator" in report["runtimeRequirementSkills"]
 
 
-def test_activation_guidance_matches_each_host_without_claiming_workbuddy_hooks(tmp_path: Path) -> None:
+def test_activation_guidance_matches_each_supported_host(tmp_path: Path) -> None:
     workspace = Workspace.open(_environment(tmp_path))
     for host, integration, activation in [
         ("codex-app", "asl-environment-host-plugin", "install-or-enable-in-host"),
         ("claude-code", "asl-environment-host-plugin", "install-or-enable-in-host"),
         ("deepseek-harness", "@deepseek-ai/dsh-hooks-codex", "included-by-deepseek-preset-export"),
-        ("workbuddy", None, "unsupported"),
     ]:
         report = adapters.activation_report(workspace, tmp_path / "project", "creator-studio", host_id=host)
         assert report["hookIntegration"] == integration
         assert report["hookActivation"] == activation
-        if host == "workbuddy":
-            assert "DeepSeek" not in " ".join(report["nextSteps"])
-            assert "manual" in " ".join(report["nextSteps"])
+
+
+def test_windows_junction_output_is_not_decoded_as_the_process_locale(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    workspace = Workspace.open(_environment(tmp_path))
+    monkeypatch.setattr(adapters.sys, "platform", "win32")
+
+    def no_symlink(*args, **kwargs):
+        raise OSError("Symbolic links are not available")
+
+    def junction(command, **kwargs):
+        assert command[:4] == ["cmd", "/c", "mklink", "/J"]
+        assert not kwargs.get("text"), "mklink output is not consumed and must stay as bytes"
+        return SimpleNamespace(returncode=1, stdout="中文路径".encode("utf-8"), stderr=b"")
+
+    monkeypatch.setattr(Path, "symlink_to", no_symlink)
+    monkeypatch.setattr(adapters.subprocess, "run", junction)
+    skill_id = workspace.mode_skill_ids("creator-studio")[0]
+    report = adapters._project_skill(workspace, tmp_path / "中文项目", "creator-studio",
+                                     "codex-app", skill_id, "isolated-fingerprint")
+    assert report["projection"] == "copy"
+    assert (tmp_path / "中文项目/.agents/skills" / skill_id / "SKILL.md").is_file()
+
+
+def test_unified_fs_filter_rules_stay_consistent():
+    from asl_harness import fs_filter
+    names = ["SKILL.md", "__pycache__", "node_modules", ".git", ".DS_Store", "Thumbs.db", "a.pyc", ".env", ".env.local", ".env.example"]
+    ignored = fs_filter.ignore_generated(".", names)
+    assert ignored == {"__pycache__", "node_modules", ".git", ".DS_Store", "Thumbs.db", "a.pyc"}
+    ignored_with_secrets = fs_filter.ignore_generated_and_secrets(".", names)
+    assert ignored_with_secrets == {"__pycache__", "node_modules", ".git", ".DS_Store", "Thumbs.db", "a.pyc", ".env", ".env.local"}
+    assert fs_filter.is_secret_filename(".env") is True
+    assert fs_filter.is_secret_filename(".env.example") is False
+    assert fs_filter.is_secret_filename("id_rsa") is True
+    assert fs_filter.is_secret_filename("cert.pem") is True
+    assert fs_filter.is_secret_filename("SKILL.md") is False
 
 
 def test_environment_sync_reports_and_refuses_local_conflict(

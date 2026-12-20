@@ -5,7 +5,8 @@ import re
 
 import yaml
 
-from .workspace import GENERATED_DIRECTORIES, HarnessError, SKILL_FRONTMATTER, _UniqueKeyLoader, _safe_id
+from .fs_filter import SCAN_SKIP_DIRECTORIES
+from .workspace import HarnessError, SKILL_FRONTMATTER, _UniqueKeyLoader, _safe_id
 from .dependencies import describe_dependencies
 
 
@@ -13,7 +14,7 @@ def inspect_skill(source: str | Path) -> dict:
     """Static hints, not a semantic independence proof or an execution test."""
     root = Path(source).resolve()
     files, manifests, reasons = [], {}, []
-    skip = GENERATED_DIRECTORIES | {".git", ".venv", "venv", ".asl"}
+    skip = SCAN_SKIP_DIRECTORIES
     text_suffixes = {".md", ".py", ".js", ".ts", ".sh", ".ps1", ".json", ".toml", ".yaml", ".yml", ".txt"}
     for directory, dirs, names in os.walk(root, followlinks=False):
         dirs[:] = [d for d in dirs if d not in skip]
@@ -66,7 +67,7 @@ def inspect_skill(source: str | Path) -> dict:
 
 def scan_skills(roots: list[str | Path]) -> dict:
     skills, issues, visited = [], [], set()
-    skip = GENERATED_DIRECTORIES | {".git", ".venv", "venv", ".asl"}
+    skip = SCAN_SKIP_DIRECTORIES
     for root in roots:
         root = Path(root).resolve()
         if not root.is_dir():

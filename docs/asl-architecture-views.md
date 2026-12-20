@@ -1,6 +1,6 @@
 # ASL 总体架构与专项视图
 
-> **唯一架构与项目状态真源。** 本总览与 `architecture/` 专项文件共同组成唯一权威架构文档集；项目状态只维护在本总览 View 9。事实依据仍是代码与可复现的运行证据，不能用文档声明代替验证。发现实现、README、其他文档或图示不一致时，修正后优先更新本文件，再同步引用和发布检出；不得把待实现或待验收事项标成完成。开发仓库维护此文件，公开仓库只机械同步。
+> **唯一架构、协议与项目状态真源。** 本总览、`architecture/` 专项文件与 [ASL-WEP v0.4 协议契约](protocol-spec.md) 共同组成唯一权威架构与协议文档集（原独立 `asl-protocol` 仓库已收编，可归档冻结）；项目状态只维护在本总览 View 9。事实依据仍是代码与可复现的运行证据，不能用文档声明代替验证。发现实现、README、其他文档或图示不一致时，修正后优先更新本文件，再同步引用和发布检出；不得把待实现或待验收事项标成完成。开发仓库维护此文件，公开仓库只机械同步。
 
 > **核心产品决策（2026-10-12，最新口述）：** ASL 是连接个人工作环境与 AI 应用的中间平台。**GitHub 的已提交版本作为框架与工作内容的唯一共享真源；Windows／Mac 是工作副本，本机修改经校验、提交和推送后再供另一台采用。** 未提交内容是草稿，不自动上传、覆盖或丢弃；Skill 内容修改仍须具体授权，账号与秘密留在本机。外部公共仓库可直接在线呈现，其来源更新不直接覆盖个人 Mode。文件和已有数据库的业务数据都向用户及 Agent 开放受控读写，协议校验后生效；不为开放而新增数据库或同步服务。目标兼容 Codex、Claude Code、DeepSeek Harness、WorkBuddy、千问办公、豆包工作、OpenCode、Cursor；目标不等于已验证接入。口述决策按最新在前记录于 [核心产品决策](product-decisions.md)，本文件仍是唯一实现状态真源；跨机协作决策不冒充当前差异已同步或自动同步已实现。
 
@@ -130,10 +130,12 @@
 
 <!-- ASL:PROJECT STATUS START -->
 
-### 独立 Electron 壳冻结与共享轻画板抽离 · 2026-12-20
+### 协议演进、解绑 Electron 与历史包袱清理 · 2026-12-20
 
-- 原先位于 `desktop/src/` 的 20 个共享 Mermaid 画板、图模型与 Markdown 组件已抽离至独立共享包 `packages/asl-canvas/`，供 `plugins/dsh-asl-workspace` 与 `desktop` 共同引用，彻底消除 DSH 插件对 `../../../desktop/src/` 的反向跨目录耦合。
-- 独立 Electron 打包 App（`desktop/`，0.5.19）现阶段冻结为稳定历史壳，见 [desktop/README.md](../desktop/README.md)；后续演进聚焦 `Python CLI + DSH 原生插件 + packages/asl-canvas` 共享画板。
+- **多 Workflow 协议演进（G6-1）**：解除对声明式 `workflows/` 目录的 `LEGACY_LAYOUT_PRESENT` 封杀（仍拒绝 `workspace.yaml` 与 `.asl/runs`）；`spec.architecture` 新增一等公民 `workflows`（完全兼容既有 `paradigms`），支持可选业务语义扩展字段 `kind`（`core`/`variant`/`optional`）、`entry_criteria`、`outputs`、`evolves_from`、`checkpoints`，保持“不锁死单一线性管道、不引入第二调度器”的边界。
+- **Mermaid 校验解绑 Electron（G6-2）**：`src/asl_harness/mermaid.py` 默认改用内置轻量确定性语法校验（零 Electron GUI 进程、零 Crashpad 崩溃），Electron 完整渲染仅保留为显式 opt-in（`ASL_HARNESS_MERMAID_MODE=electron`）。
+- **共享轻画板抽离与桌面壳冻结（G6-3）**：原先位于 `desktop/src/` 的 20 个共享 Mermaid 画板、图模型与 Markdown 组件已抽离至独立共享包 `packages/asl-canvas/`，供 `plugins/dsh-asl-workspace` 与 `desktop` 共同引用，彻底消除 DSH 插件对 `../../../desktop/src/` 的反向跨目录耦合；独立 Electron 打包 App（`desktop/`，0.5.19）现阶段冻结为稳定历史壳，见 [desktop/README.md](../desktop/README.md)，后续演进聚焦 `Python CLI + DSH 原生插件 + packages/asl-canvas`。
+- **历史包袱清理与唯一协议真源收口（G6-4 & G6-5）**：移除 `workbuddy` 半残适配与测试；统一 5+ 处重复目录过滤逻辑至 `src/asl_harness/fs_filter.py`；移除 `v0.3` 遗留兼容分支；修复写锁目录定位至用户运行时缓存目录（避免污染仓库根）；将原 `asl-protocol` 有效协议要点收编至 [docs/protocol-spec.md](protocol-spec.md)，确立 `asl-harness/docs/` 为唯一协议与架构真源。
 
 ### DSH 原生工作区公开分发 · 2026-11-13 · 用户验收通过，仓库与安装包已公开
 

@@ -462,11 +462,11 @@ def validate_documents(documents: list[dict], *, mode: str | None = None) -> dic
 
 
 def validate_packages(packages, *, file_roots: dict[Path, str] | None = None, mode: str | None = None) -> dict:
-    from .sync import _ignore_generated
+    from .fs_filter import ignore_generated
     documents = []
     for package in packages:
         for directory, dirs, files in os.walk(package, followlinks=False):
-            ignored = _ignore_generated(directory, dirs + files)
+            ignored = ignore_generated(directory, dirs + files)
             dirs[:] = [d for d in dirs if d not in ignored and not Path(directory, d).is_symlink()]
             for name in files:
                 file = Path(directory, name)

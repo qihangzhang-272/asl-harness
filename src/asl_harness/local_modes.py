@@ -24,7 +24,7 @@ def scan_modes(roots: list[str], *, parent: Path | None = None) -> dict:
             issues.append({'path': str(parent), 'message': '无法读取所选目录'})
     # Follow explicit ASL project receipts, never recursively search the disk.
     for location in tuple(locations):
-        for host in ('codex-app', 'claude-code', 'workbuddy'):
+        for host in ('codex-app', 'claude-code'):
             file = location / '.asl' / 'host-projections' / host / 'current.json'
             try:
                 if file.stat().st_size > 256000:

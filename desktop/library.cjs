@@ -55,7 +55,7 @@ async function readPreferences(file) {
             (t) =>
               t &&
               typeof t.project === "string" &&
-              ["codex-app", "claude-code", "workbuddy"].includes(t.host),
+              ["codex-app", "claude-code"].includes(t.host),
           )
           .slice(0, 30)
       : [],

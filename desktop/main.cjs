@@ -531,7 +531,7 @@ if(primary) app.whenReady().then(() => {
           cancelId: 0,
           message:
             action === 'historyNote' ? '保存这条变更说明？' : action === 'restoreHistory' ? '恢复到这个版本？' : action === "edit" ? "确认这次内容变更？" : ['import','create'].includes(action) ? '保存这个工作模式？' : action === 'export' ? '保存分享包？' :
-              `${values.remove || action === 'disconnect' ? '在' : '配置到'} ${({'codex-app':'Codex','claude-code':'Claude Code','deepseek-harness':'DeepSeek Harness',workbuddy:'WorkBuddy'})[values.host] || 'DeepSeek Harness'}${values.remove || action === 'disconnect' ? ' 中停用此模式？' : '？'}`,
+              `${values.remove || action === 'disconnect' ? '在' : '配置到'} ${({'codex-app':'Codex','claude-code':'Claude Code','deepseek-harness':'DeepSeek Harness'})[values.host] || 'DeepSeek Harness'}${values.remove || action === 'disconnect' ? ' 中停用此模式？' : '？'}`,
           detail: action === 'historyNote' ? '说明附在这个本地版本上，不修改模式或技能内容。' : action === 'restoreHistory' ? `恢复 ${values.mode} 的结构，并留下新记录。后来的记录仍保留，技能内容不变。` : action === 'disconnect'
             ? `模式：${values.mode}\n位置：${values.project}\n仅停用该位置的 ASL 模式，原技能库与其他配置不变；受管副本会保留到本地归档。`
             : action === "userSync"

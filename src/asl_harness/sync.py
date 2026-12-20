@@ -12,8 +12,9 @@ from pathlib import Path
 
 import yaml
 
+from .fs_filter import ignore_generated
+from .map_schema import architecture_flow_key, architecture_flows, place_skills
 from .workspace import (
-    GENERATED_DIRECTORIES,
     HarnessError,
     Workspace,
     load_yaml,
@@ -101,14 +102,26 @@ def _require_unchanged(observed: dict[Path, str | None], code: str) -> None:
             raise HarnessError(code, '验收期间内容已改变，请重新读取并提交；未覆盖新内容')
 
 
-def _ignore_generated(_directory: str, names: list[str]) -> set[str]:
-    return {name for name in names if name in GENERATED_DIRECTORIES or name == ".git"}
+def _with_bound_architecture(architecture: dict | None, new_skills: list[str]) -> dict | None:
+    if architecture is None or architecture_flow_key(architecture) is None:
+        return architecture
+    covered = set(architecture.get('shared', []))
+    for flow in architecture_flows(architecture):
+        covered.update(flow.get('skills', []))
+    missing = [s for s in new_skills if s not in covered]
+    return place_skills(architecture, missing, 'shared') if missing else architecture
 
 
 def _bind_mode(target: Workspace, mode_id: str, skill_id: str) -> None:
     path = target.modes[mode_id].path / "mode.yaml"
     document = load_yaml(path)
     document["spec"]["skills"].append(skill_id)
+    if "architecture" in document["spec"]:
+        reopened = Workspace.open(target.root)
+        # Compute closure with the newly added skill root
+        mode = replace_record(reopened.modes[mode_id], skill_roots=(*reopened.modes[mode_id].skill_roots, skill_id))
+        closure = list(replace_record(reopened, modes={**reopened.modes, mode_id: mode}).mode_skill_ids(mode_id))
+        document["spec"]["architecture"] = _with_bound_architecture(document["spec"]["architecture"], closure)
     path.write_text(
         yaml.safe_dump(document, allow_unicode=True, sort_keys=False),
         encoding="utf-8",
@@ -123,7 +136,7 @@ def _replace_package(source: Path, destination: Path, *, expected: str | None = 
         temporary_root = Path(temporary)
         staged = temporary_root / "incoming"
         previous = temporary_root / "previous"
-        shutil.copytree(source, staged, symlinks=False, ignore=_ignore_generated)
+        shutil.copytree(source, staged, symlinks=False, ignore=ignore_generated)
         if expected is not None and package_fingerprint(staged) != expected:
             raise HarnessError('ADOPTION_STALE', f'采用时的字节与已验收候选不一致，请重新验收；未替换正式包：{destination}')
         existed = destination.exists()
@@ -282,17 +295,24 @@ def _sync_environment(
         safe_write_path(target.root, target.root / 'skills' / skill_id)
         temporary = drafts.enter_context(tempfile.TemporaryDirectory(prefix='asl-sync-skill-'))
         adopted_source = Path(temporary) / skill_id
-        shutil.copytree(source.skills[skill_id].path, adopted_source, symlinks=False, ignore=_ignore_generated)
+        shutil.copytree(source.skills[skill_id].path, adopted_source, symlinks=False, ignore=ignore_generated)
         if package_fingerprint(adopted_source) != result['sourcePackageFingerprint']:
             raise HarnessError('SYNC_STALE', '复制来源期间内容已改变，请重新预览；未写入正式库')
         adopted_fingerprint = result['sourcePackageFingerprint']
         _scan_authored_material(adopted_source, [adopted_source])
         incoming = _read_skill(adopted_source, skill_id, Path(temporary))
+        future_skills = {**target.skills, skill_id: incoming}
         future_modes = dict(target.modes)
         if mode_id is not None and mode_action == 'add':
             mode = future_modes[mode_id]
-            future_modes[mode_id] = replace_record(mode, skill_roots=(*mode.skill_roots, skill_id))
-        replace_record(target, skills={**target.skills, skill_id: incoming}, modes=future_modes)._validate_graph()
+            updated_mode = replace_record(mode, skill_roots=(*mode.skill_roots, skill_id))
+            provisional = replace_record(target, skills=future_skills, modes={**future_modes, mode_id: updated_mode})
+            closure = list(provisional.mode_skill_ids(mode_id))
+            future_modes[mode_id] = replace_record(
+                updated_mode,
+                architecture=_with_bound_architecture(updated_mode.architecture, closure),
+            )
+        replace_record(target, skills=future_skills, modes=future_modes)._validate_graph()
         result['diagrams'] = validate_packages([incoming.path], file_roots={incoming.path: str(source.skills[skill_id].path)})
     if check:
         return result

@@ -19,7 +19,6 @@ async function nativeInventory(home = os.homedir(), env = process.env, mcp = nul
   const codex = path.resolve(env.CODEX_HOME || path.join(home, ".codex"));
   const claude = path.resolve(env.CLAUDE_CONFIG_DIR || path.join(home, ".claude"));
   const dsh = path.join(home, ".dsh");
-  const buddy = await existingDirectory([path.join(home, ".workbuddy-ai"), path.join(home, ".workbuddy")]) || path.join(home, ".workbuddy-ai");
   const definitions = [
     {
       id: "codex-app",
@@ -44,8 +43,6 @@ async function nativeInventory(home = os.homedir(), env = process.env, mcp = nul
       evidence: [path.join(dsh, "settings.yaml")],
       scopes: ["preset"],
     },
-    { id: "workbuddy", name: "WorkBuddy", directory: buddy, file: path.join(buddy, ".mcp.json"),
-      evidence: [path.join(buddy, "settings.json"), path.join(buddy, "workspace-state.json")], scopes: ["project"] },
   ];
   const hosts = [];
   for (const definition of definitions) {
@@ -67,14 +64,6 @@ async function nativeInventory(home = os.homedir(), env = process.env, mcp = nul
       record.connections = [...new Set(sources.flatMap(s => s.servers.map(server => server.name)))];
       record.mcpError = sources.find(s => s.error)?.error;
     }
-    if (definition.id === 'workbuddy' && definition.file)
-      try {
-        const file = path.resolve(home, definition.file);
-        if ((await fs.stat(file)).size < 2 * 1024 * 1024) {
-          const text = await fs.readFile(file, "utf8");
-          record.connections = Object.keys(JSON.parse(text).mcpServers || {});
-        }
-      } catch {}
     if (record.scopes.includes("user")) {
       try {
         const saved = JSON.parse(await fs.readFile(path.join(record.directory, ".asl", "user-mode.json"), "utf8"));
@@ -108,9 +97,8 @@ async function localSkillRoots(home = os.homedir(), env = process.env, projects 
     { name: "通用技能", path: path.join(home, ".agents", "skills") },
     { name: "Codex", path: path.join(env.CODEX_HOME || path.join(home, ".codex"), "skills") },
     { name: "Claude Code", path: path.join(env.CLAUDE_CONFIG_DIR || path.join(home, ".claude"), "skills") },
-    ...[".workbuddy-ai", ".workbuddy", ".codebuddy"].map(dir => ({ name: "WorkBuddy / CodeBuddy", path: path.join(home, dir, "skills") })),
     ...inventory.presets.map(p => ({ name: `DeepSeek · ${p.name}`, path: path.join(p.path, "skills") })),
-    ...projects.flatMap(project => ['.agents/skills', '.codex/skills', '.claude/skills', '.workbuddy/skills', 'skills'].map(dir => ({ name: `项目 · ${path.basename(project)}`, path: path.join(project, dir) }))),
+    ...projects.flatMap(project => ['.agents/skills', '.codex/skills', '.claude/skills', 'skills'].map(dir => ({ name: `项目 · ${path.basename(project)}`, path: path.join(project, dir) }))),
   ];
   const unique = new Map();
   for (const item of roots) if (path.isAbsolute(item.path) && await existingDirectory([item.path])) {

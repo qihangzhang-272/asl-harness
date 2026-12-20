@@ -20,8 +20,8 @@ from contextlib import ExitStack
 import yaml
 
 from .dependencies import describe_dependencies
+from .fs_filter import SCAN_SKIP_DIRECTORIES, ignore_generated, is_secret_filename
 from .sync import _rollback_paths, _replace_package, environment_write_lock, _environment_fingerprints, _require_unchanged
-from .sync import _ignore_generated
 from .workspace import (
     HarnessError,
     Mode,
@@ -38,7 +38,6 @@ from .workspace import (
     safe_write_path,
     _package_files,
     _read_issue,
-    GENERATED_DIRECTORIES, SECRET_FILE_NAMES, SECRET_FILE_SUFFIXES,
 )
 
 
@@ -215,14 +214,12 @@ def source_files(source: str | Path, file: str = 'SKILL.md') -> dict:
     if not (root / 'SKILL.md').is_file() or _linked(root / 'SKILL.md'):
         raise HarnessError('EDIT_INVALID', '请选择包含 SKILL.md 的技能目录')
     files = []
-    excluded = GENERATED_DIRECTORIES | {'.git', '.venv', 'venv', '.asl'}
+    excluded = SCAN_SKIP_DIRECTORIES
     for directory, dirs, names in os.walk(root, followlinks=False):
         dirs[:] = [name for name in dirs if name not in excluded and not _linked(Path(directory) / name)]
         for name in names:
             path = Path(directory) / name
-            lower = name.lower()
-            if (name in excluded or _linked(path) or lower in SECRET_FILE_NAMES
-                    or lower.startswith('.env.') and lower != '.env.example' or path.suffix.lower() in SECRET_FILE_SUFFIXES):
+            if name in excluded or _linked(path) or is_secret_filename(name):
                 continue
             files.append(path)
             if len(files) > 1000:
@@ -334,7 +331,7 @@ v0.4 必须定义工作架构：完整技能分为具名可选 Workflow 成员�
   每条 edges 还可选 condition（1–160 字，说明什么时候走这条关系）、sourceHandle / targetHandle（只能取 top、right、bottom、left，表示连线端点）。除 from、to、label、condition、sourceHandle、targetHandle 外的字段一律拒绝。
   可选 spec.architecture.layout: {{范式ID 或 shared: {{技能ID: {{x: 数字, y: 数字}}}}}}，只记录 App 图上的坐标，不参与执行。键必须是当前范式的 id 或 shared，成员必须是该范围的技能；坐标需为有限数字（不接受 true/false、NaN、inf），绝对值不超过 100000。新增技能不强制补坐标，缺省由 App 自动布局。
   layout 只供可视编辑，不定义图的语义。阅读视图使用 Mermaid 原生渲染。
-- 根据 Skill 原文和用户目的维护范式与连线，不用关键词猜业务关系。不存在顺序关系时允许 edges 为空，由 description 说明选择方式。旧 v0.3 Mode 可读取且标为待定义；保存新版架构后升级 v0.4，不可撤回为空地图。
+- 根据 Skill 原文和用户目的维护 Workflow 与连线，不用关键词猜业务关系。不存在顺序关系时允许 edges 为空，由 description 说明选择方式。所有 Mode 统一使用 {MODE_API_VERSION} 并必须定义 architecture，不可撤回为空地图。
 - mode.save 调整成员时，会清理被移出技能的分类、显示和所有范式引用；新增成员必须同时提供 architecture 或 placement（范式ID，或 shared）。skill.import 的 placement 同理。移出 Mode 不删除技能文件。删除技能前必须解除其全部引用。
 - App 用固定的安全组件投影以上字段。不要提供任意 CSS、HTML 或 JavaScript；不支持的字段应删除或改成合法字段。
 
@@ -365,7 +362,7 @@ def _adopt_skill(source: Path, identifier: str, drafts: ExitStack, *, expected=N
     if not source.is_dir() or _linked(source):
         raise HarnessError('EDIT_INVALID', '请选择完整的本地技能目录')
     for directory, dirs, files in os.walk(source, followlinks=False):
-        ignored = _ignore_generated(directory, dirs + files)
+        ignored = ignore_generated(directory, dirs + files)
         dirs[:] = [name for name in dirs if name not in ignored]
         if any(_linked(Path(directory) / name) for name in dirs + [name for name in files if name not in ignored]):
             raise HarnessError('EDIT_LINKED', '请先将技能包中的链接展开为本地文件后再导入')
@@ -375,7 +372,7 @@ def _adopt_skill(source: Path, identifier: str, drafts: ExitStack, *, expected=N
         raise HarnessError('EDIT_STALE', '导入来源已变化，请重新预览')
     temporary = drafts.enter_context(tempfile.TemporaryDirectory(prefix='asl-adopt-skill-'))
     adopted = Path(temporary) / identifier
-    shutil.copytree(source, adopted, symlinks=False, ignore=_ignore_generated)
+    shutil.copytree(source, adopted, symlinks=False, ignore=ignore_generated)
     if package_fingerprint(adopted) != fingerprint:
         raise HarnessError('EDIT_STALE', '复制来源期间内容已改变，请重新预览；未写入正式库')
     address = origin or source.as_uri()
@@ -565,7 +562,7 @@ def _edit(root: str | Path, request: dict, *, check: bool = False, drafts: ExitS
         # Validate a complete staged package; scripts are never executed by saving.
         with tempfile.TemporaryDirectory(prefix='asl-file-edit-') as temporary:
             staged = Path(temporary) / identifier
-            shutil.copytree(target, staged, ignore=_ignore_generated)
+            shutil.copytree(target, staged, ignore=ignore_generated)
             (staged / data['file']).write_bytes(document.encode('utf-8'))
             candidate = _read_skill(staged, identifier, Path(temporary))
             replace(workspace, skills={**workspace.skills, identifier: candidate})._validate_graph()

@@ -18,17 +18,25 @@ def test_optional_map_is_a_mode_file_and_survives_sharing(tmp_path):
     from asl_harness.management import catalog, edit
     source = _environment(tmp_path)
     mode = catalog(source)['modes'][0]
+    arch = {
+        'shared': [],
+        'workflows': [{
+            'id': 'core', 'title': '主链', 'description': '分享测试',
+            'skills': ['foundation', 'creator'],
+            'edges': [{'from': 'foundation', 'to': 'creator', 'label': '输入'}],
+        }],
+    }
     edit(source, {'operation': 'mode.save', 'id': mode['id'], 'expected': mode['fingerprint'],
                  'document': mode['document'], 'skills': mode['roots'],
                  'capabilities': [{'title': '我的工作', 'skills': ['creator'], 'icon': '🧠', 'color': '#0055AA'}],
-                 'architecture': {'edges': [{'from': 'foundation', 'to': 'creator'}]}})
+                 'architecture': arch})
     package = tmp_path / 'shared.zip'
     export_pack(source, mode['id'], package)
     target = tmp_path / 'received'
     import_pack(package, target)
     restored = catalog(target)['modes'][0]
     assert restored['capabilities'][0]['icon'] == '🧠'
-    assert restored['architecture'] == {'nodes': [], 'edges': [{'from': 'foundation', 'to': 'creator'}]}
+    assert restored['architecture'] == {'nodes': [], **arch}
 
 
 def test_import_explains_newlines_and_preserves_identical_local_bytes(tmp_path):

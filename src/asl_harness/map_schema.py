@@ -7,7 +7,7 @@ ICON_NAMES = {'Box', 'Search', 'Send', 'Palette', 'PenLine', 'ChartNoAxesCombine
 EDGE_KEYS = {'from', 'to', 'label', 'condition', 'sourceHandle', 'targetHandle'}
 EDGE_HANDLES = {'top', 'right', 'bottom', 'left'}
 COORDINATE_LIMIT = 100000
-ARCHITECTURE_KEYS = {'nodes', 'edges', 'shared', 'paradigms', 'workflows', 'layout'}
+ARCHITECTURE_KEYS = {'nodes', 'shared', 'paradigms', 'workflows', 'layout'}
 WORKFLOW_REQUIRED_KEYS = {'id', 'title', 'description', 'skills', 'edges'}
 WORKFLOW_OPTIONAL_KEYS = {'kind', 'entry_criteria', 'outputs', 'evolves_from', 'checkpoints'}
 WORKFLOW_KINDS = {'core', 'variant', 'optional'}
@@ -117,15 +117,29 @@ def icon_value(value):
     return value
 
 
+def _validate_edges(links, allowed=None):
+    if not isinstance(links, list) or len(links) > 240:
+        raise ValueError('单个架构最多 120 个节点、240 条关系')
+    seen = set()
+    for link in links:
+        _edge_value(link)
+        pair = (link['from'], link['to'])
+        if pair in seen or pair[0] == pair[1] or allowed is not None and not set(pair) <= allowed:
+            raise ValueError('架构关系必须连接当前 Mode 内的不同技能，且不能重复')
+        seen.add(pair)
+
+
 def architecture_value(value, allowed=None):
     if value is None:
         return None
     if not isinstance(value, dict) or set(value) - ARCHITECTURE_KEYS:
-        raise ValueError('架构仅支持 nodes、shared、workflows、paradigms、layout；旧版可读取 edges')
+        raise ValueError('架构仅支持 nodes、shared、workflows、paradigms、layout')
     if 'workflows' in value and 'paradigms' in value:
         raise ValueError('architecture.workflows 与 architecture.paradigms 不能同时存在；请使用其一（推荐 workflows）')
-    nodes, links = value.get('nodes', []), value.get('edges', [])
-    if not isinstance(nodes, list) or len(nodes) > 120 or not isinstance(links, list) or len(links) > 240:
+    if 'workflows' not in value and 'paradigms' not in value and 'shared' not in value:
+        raise ValueError('architecture 必须包含 shared 与 workflows（或兼容字段 paradigms）')
+    nodes = value.get('nodes', [])
+    if not isinstance(nodes, list) or len(nodes) > 120:
         raise ValueError('单个架构最多 120 个节点、240 条关系')
     by_id = {}
     for node in nodes:
@@ -144,20 +158,6 @@ def architecture_value(value, allowed=None):
         if 'color' in node and (not isinstance(node['color'], str) or not re.fullmatch(r'#[a-fA-F0-9]{6}', node['color'])):
             raise ValueError(f'架构节点 {identifier} 的颜色需要为 #RRGGBB')
         by_id[identifier] = node
-    seen = set()
-    for link in links:
-        _edge_value(link)
-        pair = (link['from'], link['to'])
-        if pair in seen or pair[0] == pair[1] or allowed is not None and not set(pair) <= allowed:
-            raise ValueError('架构关系必须连接当前 Mode 内的不同技能，且不能重复')
-        seen.add(pair)
-    if 'workflows' not in value and 'paradigms' not in value and 'shared' not in value:
-        legacy = {'nodes': [dict(node) for node in nodes], 'edges': [dict(link) for link in links]}
-        if 'layout' in value:
-            legacy['layout'] = layout_value(value['layout'], {})
-        return legacy
-    if links:
-        raise ValueError('新版架构的关系应放在具体 workflow/paradigm 的 edges 中，不保留全局 edges')
     shared = value.get('shared', [])
     flow_key = 'workflows' if 'workflows' in value else 'paradigms'
     flows = value.get(flow_key, [])
@@ -189,7 +189,7 @@ def architecture_value(value, allowed=None):
         assigned = members(item['skills'], location + '.skills')
         if not assigned or assigned.intersection(shared):
             raise ValueError(f'{location}.skills 不能为空，通用技能只放 shared')
-        architecture_value({'edges': item['edges']}, assigned)
+        _validate_edges(item['edges'], assigned)
         if any(not edge.get('label', '').strip() for edge in item['edges']):
             raise ValueError(f'{location}.edges 每条关联都需要 label，说明传递、反馈或选择条件')
         entry = {
@@ -254,28 +254,21 @@ def prune_architecture(value, allowed):
         return None
     allowed = set(allowed)
     nodes = [node for node in value.get('nodes', []) if node['skill'] in allowed]
-    flow_key = architecture_flow_key(value)
-    if flow_key is not None:
-        shared = [s for s in value.get('shared', []) if s in allowed]
-        surviving = [{**p, 'skills': [s for s in p['skills'] if s in allowed],
-            'edges': [e for e in p['edges'] if {e['from'], e['to']} <= allowed]}
-            for p in value[flow_key] if set(p['skills']) & allowed]
-        surviving_ids = {p['id'] for p in surviving}
-        cleaned = []
-        for p in surviving:
-            item = dict(p)
-            if 'evolves_from' in item and item['evolves_from'] not in surviving_ids:
-                item.pop('evolves_from', None)
-            cleaned.append(item)
-        pruned = {'nodes': nodes, 'shared': shared, flow_key: cleaned}
-        if 'layout' in value:
-            layout = _pruned_layout(value['layout'], set(shared), cleaned)
-            if layout:
-                pruned['layout'] = layout
-        return pruned
-    pruned = {'nodes': nodes, 'edges': [link for link in value.get('edges', []) if {link['from'], link['to']} <= allowed]}
+    flow_key = architecture_flow_key(value) or 'workflows'
+    shared = [s for s in value.get('shared', []) if s in allowed]
+    surviving = [{**p, 'skills': [s for s in p['skills'] if s in allowed],
+        'edges': [e for e in p['edges'] if {e['from'], e['to']} <= allowed]}
+        for p in value.get(flow_key, []) if set(p['skills']) & allowed]
+    surviving_ids = {p['id'] for p in surviving}
+    cleaned = []
+    for p in surviving:
+        item = dict(p)
+        if 'evolves_from' in item and item['evolves_from'] not in surviving_ids:
+            item.pop('evolves_from', None)
+        cleaned.append(item)
+    pruned = {'nodes': nodes, 'shared': shared, flow_key: cleaned}
     if 'layout' in value:
-        layout = _pruned_layout(value['layout'], set(), [])
+        layout = _pruned_layout(value['layout'], set(shared), cleaned)
         if layout:
             pruned['layout'] = layout
     return pruned

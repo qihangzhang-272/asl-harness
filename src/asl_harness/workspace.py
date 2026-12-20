@@ -10,21 +10,21 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import yaml
+from .fs_filter import (
+    GENERATED_DIRECTORIES,
+    GENERATED_FILES,
+    GENERATED_FILE_SUFFIXES,
+    SECRET_FILE_NAMES,
+    SECRET_FILE_SUFFIXES,
+    VCS_DIRECTORIES,
+    is_secret_filename,
+)
 from .map_schema import icon_value, architecture_value, architecture_flow_key
 
 
 MODE_API_VERSION = "asl-wep/v0.4.0"
 SAFE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 LIFECYCLE_AREAS = ("candidates", "trials", "feedback", "archive")
-GENERATED_DIRECTORIES = {
-    "__pycache__",
-    ".mypy_cache",
-    ".pytest_cache",
-    ".ruff_cache",
-    "node_modules",
-}
-SECRET_FILE_NAMES = {".env", "id_ed25519", "id_rsa"}
-SECRET_FILE_SUFFIXES = {".key", ".p12", ".pem", ".pfx"}
 VIEW_START = "<!-- ASL:CAPABILITY VIEW START -->"
 VIEW_END = "<!-- ASL:CAPABILITY VIEW END -->"
 SKILL_FRONTMATTER = re.compile(
@@ -127,12 +127,14 @@ def _git_commit(root: Path) -> str:
 
 
 def _package_paths(package: Path, ignored_names: frozenset[str] = frozenset()):
-    excluded = GENERATED_DIRECTORIES | {".git"} | ignored_names
+    excluded = GENERATED_DIRECTORIES | VCS_DIRECTORIES | ignored_names
     for current, directories, files in os.walk(package):
         # Prune before descending: installed dependencies are never authored package content.
         directories[:] = [name for name in directories if name not in excluded]
-        for name in [*directories, *files]:
-            if name not in excluded:
+        for name in directories:
+            yield Path(current) / name
+        for name in files:
+            if name not in excluded and name not in GENERATED_FILES and not name.endswith(GENERATED_FILE_SUFFIXES):
                 yield Path(current) / name
 
 
@@ -200,13 +202,7 @@ def _scan_authored_material(root: Path, scan_roots: list[Path] | None = None) ->
                     kept.append(directory)
             directories[:] = kept
             for filename in files:
-                lower = filename.lower()
-                secret = (
-                    lower in SECRET_FILE_NAMES
-                    or lower.startswith(".env.") and lower != ".env.example"
-                    or Path(lower).suffix in SECRET_FILE_SUFFIXES
-                )
-                if secret:
+                if is_secret_filename(filename):
                     relative = (current_path / filename).relative_to(root).as_posix()
                     raise HarnessError(
                         "SECRET_FILE_PRESENT",
@@ -232,7 +228,7 @@ class Mode:
     skill_roots: tuple[str, ...]
     capabilities: tuple[dict, ...] | None = None
     architecture: dict | None = None
-    api_version: str = 'asl-wep/v0.3.0'
+    api_version: str = MODE_API_VERSION
 
 
 def _read_skill(package: Path, skill_id: str, environment: Path, *, source_text: str | None = None) -> Skill:
@@ -336,7 +332,7 @@ def _read_mode(package: Path, mode_id: str) -> Mode:
     skills = spec.get("skills") if isinstance(spec, dict) else None
     if (
         set(authored) != {"apiVersion", "kind", "metadata", "spec"}
-        or authored.get("apiVersion") not in {MODE_API_VERSION, 'asl-wep/v0.3.0'}
+        or authored.get("apiVersion") != MODE_API_VERSION
         or authored.get("kind") != "ModeProjection"
         or not isinstance(metadata, dict)
         or set(metadata) != {"id"}
@@ -348,8 +344,8 @@ def _read_mode(package: Path, mode_id: str) -> Mode:
         or any(not isinstance(item, str) or not SAFE_ID.fullmatch(item) for item in skills)
         or len(skills) != len(set(skills))
     ):
-        if authored.get('apiVersion') not in {MODE_API_VERSION, 'asl-wep/v0.3.0'}:
-            issue = f'apiVersion：当前支持 {MODE_API_VERSION} 与 asl-wep/v0.3.0；请核对文件或更新 App'
+        if authored.get('apiVersion') != MODE_API_VERSION:
+            issue = f'apiVersion：当前只支持 {MODE_API_VERSION}；请核对文件或升级 Mode 定义'
         elif authored.get('kind') != 'ModeProjection':
             issue = 'kind 必须是 ModeProjection'
         elif not isinstance(metadata, dict) or set(metadata) != {'id'} or metadata.get('id') != mode_id:
@@ -361,8 +357,8 @@ def _read_mode(package: Path, mode_id: str) -> Mode:
         else:
             issue = 'spec.skills 必须是非空、无重复的有效技能 ID 列表'
         raise HarnessError('MODE_INVALID', f'{package / "mode.yaml"}：{issue}。可交给 AI 修复后重新检查。')
-    if authored['apiVersion'] == MODE_API_VERSION and architecture_flow_key(spec.get('architecture')) is None:
-        raise HarnessError('MODE_INVALID', f'Mode {mode_id} 的 v0.4 定义必须包含 spec.architecture.shared 与 workflows（或兼容字段 paradigms）')
+    if architecture_flow_key(spec.get('architecture')) is None:
+        raise HarnessError('MODE_INVALID', f'Mode {mode_id} 的定义必须包含 spec.architecture.shared 与 workflows（或兼容字段 paradigms）')
     return Mode(
         id=mode_id,
         path=package,

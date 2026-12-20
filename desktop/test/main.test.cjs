@@ -206,7 +206,7 @@ test('configuration locations do not wait for MCP, receipt verification or assis
   const app=await desktop(t);
   const reply=await app.invoke('native-locations');
   assert.equal(reply.ok,true);
-  assert.deepEqual(Array.from(reply.value.hosts,host=>host.id),['codex-app','claude-code','deepseek-harness','workbuddy']);
+  assert.deepEqual(Array.from(reply.value.hosts,host=>host.id),['codex-app','claude-code','deepseek-harness']);
   assert.equal(app.executed.length,0, 'scope selection must not spawn the core');
 });
 test('view updates are constrained to an opened environment',async t=>{

@@ -284,9 +284,9 @@ def test_malformed_archive_cannot_gain_restore_or_cleanup_actions(tmp_path, brok
     source = root / 'archive' / entry
     source.mkdir()
     if kind == 'mode':
-        document = 'apiVersion: asl-wep/v0.3.0\nkind: ModeProjection\nmetadata:\n  id: extra\nspec:\n  skills: [creator]\n'
+        document = 'apiVersion: asl-wep/v0.4.0\nkind: ModeProjection\nmetadata:\n  id: extra\nspec:\n  skills: [creator]\n  architecture:\n    shared: [creator, foundation]\n    workflows: []\n'
         document = {'metadata-only': 'metadata:\n  id: extra\n',
-                    'api-version': document.replace('asl-wep/v0.3.0', 'unexpected'),
+                    'api-version': document.replace('asl-wep/v0.4.0', 'unexpected'),
                     'kind': document.replace('ModeProjection', 'unexpected'),
                     'spec': document.replace('skills: [creator]', 'skills: []')}.get(broken, document)
         (source / 'mode.yaml').write_text(document, encoding='utf-8')

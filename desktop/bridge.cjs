@@ -104,7 +104,7 @@ function commandArgs(action, values = {}) {
     throw new Error("无效的 Mode");
   if (
     values.host &&
-    !["codex-app", "claude-code", "deepseek-harness", "workbuddy"].includes(values.host)
+    !["codex-app", "claude-code", "deepseek-harness"].includes(values.host)
   )
     throw new Error("不支持的宿主");
   if (action === "userSync" && !["codex-app", "claude-code"].includes(values.host))

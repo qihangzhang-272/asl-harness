@@ -85,7 +85,7 @@ def test_hook_readiness_reports_scope_and_command_without_claiming_activation(tm
     monkeypatch.setattr(readiness.shutil, "which", lambda name: "/tools/asl-harness-hook" if name == "asl-harness-hook" else None)
     for host, scope, coverage in [
         ("codex-app", "project", "project"), ("claude-code", "project", "project"),
-        ("deepseek-harness", "preset", "preset"), ("workbuddy", "project", "none"),
+        ("deepseek-harness", "preset", "preset"),
         ("codex-app", "user", "none"), ("claude-code", "user", "none"),
     ]:
         report = readiness.inspect_mode(workspace, "creator-studio", host, scope=scope, home=tmp_path / "home", env={})

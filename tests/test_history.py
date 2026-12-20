@@ -298,7 +298,7 @@ def test_import_binding_records_only_changed_mode_structure(tmp_path):
     root = repository(tmp_path)
     _skill(tmp_path / 'outside', 'research')
     result = edit(root, {'operation': 'skill.import', 'id': 'research',
-                         'source': str(tmp_path / 'outside/skills/research'), 'mode': 'creator-studio'})
+                         'source': str(tmp_path / 'outside/skills/research'), 'mode': 'creator-studio', 'placement': 'shared'})
     revision = result['history']['revision']
     assert result['history']['status'] == 'recorded'
     assert git(root, 'ls-tree', '-r', '--name-only', revision).splitlines() == [

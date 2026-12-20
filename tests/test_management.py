@@ -240,15 +240,30 @@ def test_mode_architecture_is_local_editable_and_portable_without_process_fields
     from asl_harness.portable import export_pack, import_pack
     root = _environment(tmp_path)
     mode = management.catalog(root)['modes'][0]
-    architecture = {'nodes': [
-        {'skill': 'foundation', 'title': '内容积累', 'icon': '🧠', 'color': '#007AFF'},
-        {'skill': 'creator', 'note': '本地沉淀的表达经验'}],
-        'edges': [{'from': 'foundation', 'to': 'creator', 'label': '参考'},
-                  {'from': 'creator', 'to': 'foundation'}]}
+    original_arch = mode['architecture']
+    architecture = {
+        'nodes': [
+            {'skill': 'foundation', 'title': '内容积累', 'icon': '🧠', 'color': '#007AFF'},
+            {'skill': 'creator', 'note': '本地沉淀的表达经验'},
+        ],
+        'shared': [],
+        'workflows': [
+            {
+                'id': 'core-write',
+                'title': '核心创作流',
+                'description': '内容积累与表达协作',
+                'skills': ['foundation', 'creator'],
+                'edges': [
+                    {'from': 'foundation', 'to': 'creator', 'label': '参考'},
+                    {'from': 'creator', 'to': 'foundation', 'label': '回流'},
+                ],
+            }
+        ],
+    }
     request = {'operation': 'mode.save', 'id': mode['id'], 'expected': mode['fingerprint'],
                'document': mode['document'], 'skills': mode['roots'], 'architecture': architecture}
     management.edit(root, request, check=True)
-    assert management.catalog(root)['modes'][0].get('architecture') is None
+    assert management.catalog(root)['modes'][0]['architecture'] == original_arch
     management.edit(root, request)
     assert management.catalog(root)['modes'][0]['architecture'] == architecture
     assert Workspace.open(root).modes[mode['id']].architecture == architecture
@@ -260,8 +275,8 @@ def test_mode_architecture_is_local_editable_and_portable_without_process_fields
     guide = management.editing_guide(root, mode['id'])['document']
     assert 'spec.architecture' in guide and '不要求操作步骤' in guide
     mode = management.catalog(root)['modes'][0]
-    management.edit(root, {**request, 'expected': mode['fingerprint'], 'architecture': None})
-    assert management.catalog(root)['modes'][0]['architecture'] is None
+    with pytest.raises(HarnessError, match='architecture'):
+        management.edit(root, {**request, 'expected': mode['fingerprint'], 'architecture': None})
     assert (root / 'skills/creator/SKILL.md').exists()
 
 
@@ -270,35 +285,55 @@ def test_architecture_rejects_only_structural_errors_and_prunes_removed_referenc
     mode = management.catalog(root)['modes'][0]
     request = {'operation': 'mode.save', 'id': mode['id'], 'expected': mode['fingerprint'],
                'document': mode['document'], 'skills': mode['roots']}
+    base = {'shared': ['foundation', 'creator'], 'workflows': []}
     invalid = [
-        {'nodes': [{'skill': 'outside'}]},
-        {'nodes': [{'skill': 'creator', 'parent': 'foundation'}]},
-        {'nodes': [{'title': '非技能节点'}]},
-        {'nodes': [{'skill': 'creator'}, {'skill': 'creator'}]},
-        {'edges': [{'from': 'creator', 'to': 'missing'}]},
-        {'nodes': [{'skill': 'creator', 'script': 'run()'}]},
-        {'nodes': [{'skill': 'creator', 'icon': '<svg onload="bad()"/>'}]},
+        {**base, 'nodes': [{'skill': 'outside'}]},
+        {**base, 'nodes': [{'skill': 'creator', 'parent': 'foundation'}]},
+        {**base, 'nodes': [{'title': '非技能节点'}]},
+        {**base, 'nodes': [{'skill': 'creator'}, {'skill': 'creator'}]},
+        {'shared': [], 'workflows': [{'id': 'w', 'title': 'W', 'description': 'D', 'skills': ['creator'],
+                                      'edges': [{'from': 'creator', 'to': 'missing', 'label': 'x'}]}]},
+        {**base, 'nodes': [{'skill': 'creator', 'script': 'run()'}]},
+        {**base, 'nodes': [{'skill': 'creator', 'icon': '<svg onload="bad()"/>'}]},
     ]
     for value in invalid:
         with pytest.raises(HarnessError, match='架构|SVG'):
             management.edit(root, {**request, 'architecture': value})
-    architecture = {'nodes': [{'skill': 'creator'}, {'skill': 'foundation'}],
-                    'edges': [{'from': 'creator', 'to': 'foundation'}]}
+    architecture = {
+        'nodes': [{'skill': 'creator'}, {'skill': 'foundation'}],
+        'shared': [],
+        'workflows': [{
+            'id': 'core', 'title': '主链', 'description': '创作主链',
+            'skills': ['creator', 'foundation'],
+            'edges': [{'from': 'creator', 'to': 'foundation', 'label': '素材'}],
+        }],
+    }
     management.edit(root, {**request, 'architecture': architecture})
     mode = management.catalog(root)['modes'][0]
     management.edit(root, {**request, 'expected': mode['fingerprint'], 'skills': ['foundation']})
-    assert management.catalog(root)['modes'][0]['architecture'] == {'nodes': [{'skill': 'foundation'}], 'edges': []}
+    assert management.catalog(root)['modes'][0]['architecture'] == {
+        'nodes': [{'skill': 'foundation'}],
+        'shared': [],
+        'workflows': [{'id': 'core', 'title': '主链', 'description': '创作主链',
+                       'skills': ['foundation'], 'edges': []}],
+    }
     assert (root / 'skills/creator/SKILL.md').exists()
 
 
 def test_architecture_edges_reference_mode_skills_without_redeclaring_nodes(tmp_path):
     root = _environment(tmp_path)
     mode = management.catalog(root)['modes'][0]
+    arch = {
+        'shared': [],
+        'workflows': [{
+            'id': 'core', 'title': '主链', 'description': '基础关系',
+            'skills': ['foundation', 'creator'],
+            'edges': [{'from': 'foundation', 'to': 'creator', 'label': '参考'}],
+        }],
+    }
     management.edit(root, {'operation': 'mode.save', 'id': mode['id'], 'expected': mode['fingerprint'],
-        'document': mode['document'], 'skills': mode['roots'],
-        'architecture': {'edges': [{'from': 'foundation', 'to': 'creator'}]}})
-    assert management.catalog(root)['modes'][0]['architecture'] == {
-        'nodes': [], 'edges': [{'from': 'foundation', 'to': 'creator'}]}
+        'document': mode['document'], 'skills': mode['roots'], 'architecture': arch})
+    assert management.catalog(root)['modes'][0]['architecture'] == {'nodes': [], **arch}
 
 
 def test_cli_saves_utf8_input_even_when_host_stdio_is_ascii(tmp_path):
@@ -470,7 +505,7 @@ def test_standard_skill_import_does_not_rewrite_upstream_instructions(tmp_path):
     text = "---\nname: ordinary\ndescription: >-\n  A standard skill.\n---\n# 普通技能\n\nRead references first.\n"
     (source / "SKILL.md").write_text(text, encoding="utf-8")
     (source / "script.js").write_text("console.log('原脚本')", encoding="utf-8")
-    request = {"operation": "skill.import", "id": "ordinary", "source": str(source), "mode": "creator-studio"}
+    request = {"operation": "skill.import", "id": "ordinary", "source": str(source), "mode": "creator-studio", "placement": "shared"}
     management.edit(root, request, check=True)
     assert not (root / "skills/ordinary").exists()
     management.edit(root, request)
@@ -548,7 +583,7 @@ def test_categories_travel_with_exported_mode_and_skill_import(tmp_path):
     (source / "SOURCE.md").write_text("# Original source\n\n- Author: preserved\n", encoding="utf-8")
     origin = "https://github.com/example/skills/tree/" + "a" * 40 + "/external"
     management.edit(root, {"operation": "skill.import", "id": "external", "source": str(source),
-                           "sourceOrigin": origin, "mode": mode["id"], "category": "待整理"})
+                           "sourceOrigin": origin, "mode": mode["id"], "category": "待整理", "placement": "shared"})
     groups[1]["skills"] = ["external"]
     assert management.catalog(root)["modes"][0]["capabilities"] == groups
     assert "Author: preserved" in (root / "skills/external/SOURCE.md").read_text(encoding="utf-8")

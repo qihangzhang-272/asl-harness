@@ -45,8 +45,8 @@ test('source package reading reuses skill.files without adopting or permitting e
   await assert.rejects(()=>runCore('sourceFiles',{source,file:'../PROFILE.md'},{root}));
   assert.throws(()=>commandArgs('sourceFiles',{source,file:'SKILL.md',apply:true}));
 });
-test("WorkBuddy project apply and local scans are explicit actions", () => {
-  assert.ok(commandArgs("project", { workspace: "库", mode: "creator", project: "项目", host: "workbuddy" }).includes("workbuddy"));
+test("unsupported hosts are rejected and local scans are explicit actions", () => {
+  assert.throws(() => commandArgs("project", { workspace: "库", mode: "creator", project: "项目", host: "workbuddy" }));
   assert.throws(() => commandArgs("userSync", { workspace: "库", mode: "creator", host: "workbuddy" }));
   assert.deepEqual(commandArgs("scan", { source: ["C:/skills", "C:/其他"] }), ["skill.scan", "--source", "C:/skills", "--source", "C:/其他"]);
   assert.throws(() => commandArgs("scan", { source: [] }));

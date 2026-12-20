@@ -43,7 +43,7 @@ test('failed checks clear an old handoff and preserve the complete diagnostic',a
   const states=[];
   const setup=vm.runInNewContext(`(function(${body}return check;})`,{useState(value){const index=states.length;states.push(value);return [value,next=>{states[index]=next;}];},useRef:()=>({current:true}),useEffect:()=>{}});
   const failure=Object.assign(Error('短提示'),{diagnostic:'原始完整原因',code:'READ_FAILED',details:{file:'MODE.md',line:5}});
-  const check=setup({values:{host:'workbuddy'},api:async()=>{throw failure;}});
+  const check=setup({values:{host:'deepseek-harness'},api:async()=>{throw failure;}});
   states[0]={brief:'旧报告'};await check();
   assert.equal(states[0],null,'失败后不能复制旧报告冒充最新结果');
   assert.deepEqual(JSON.parse(states[4]),{message:failure.diagnostic,code:failure.code,details:failure.details});

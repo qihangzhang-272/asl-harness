@@ -158,13 +158,14 @@ def test_layout_coordinates_must_be_finite_bounded_numbers():
             architecture_value(value, ALLOWED)
 
 
-def test_legacy_architecture_without_optional_fields_is_read_unchanged():
-    value = {'nodes': [{'skill': 'creator'}], 'edges': [{'from': 'foundation', 'to': 'creator'}]}
-    assert architecture_value(value, ALLOWED) == value
+def test_legacy_pre_paradigm_architecture_is_rejected():
+    legacy = {'nodes': [{'skill': 'creator'}], 'edges': [{'from': 'foundation', 'to': 'creator'}]}
     with pytest.raises(ValueError):
-        architecture_value({**value, 'layout': {'compose': {}}}, ALLOWED)
+        architecture_value(legacy, ALLOWED)
     with pytest.raises(ValueError):
-        architecture_value({**value, 'scheduler': {}}, ALLOWED)
+        architecture_value({**legacy, 'layout': {'compose': {}}}, ALLOWED)
+    with pytest.raises(ValueError):
+        architecture_value({**legacy, 'scheduler': {}}, ALLOWED)
 
 
 def test_top_level_unknown_field_is_rejected():

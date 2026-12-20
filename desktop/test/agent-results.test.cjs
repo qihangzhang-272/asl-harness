@@ -8,7 +8,7 @@ const source=name=>fs.readFileSync(path.join(__dirname,'../src',name),'utf8');
 test('configuration handoff preserves the core result and exposes honest Hook scope',()=>{
   const dialog=source('AgentDialogs.jsx');
   assert.match(dialog,/onApplied\(status,[^\n]+, result\)/);
-  for(const text of ['配置位置','下一步','自动检查','尚未实测','默认模式不在项目 Hook 覆盖范围内','尚未接入自动检查'])assert.ok(dialog.includes(text),text);
+  for(const text of ['配置位置','下一步','自动检查','尚未实测','默认模式不在项目 Hook 覆盖范围内'])assert.ok(dialog.includes(text),text);
   for(const field of ['report.hooks','commandFound','activation?.instructionFile','item.path','item.skills'])assert.ok(dialog.includes(field),field);
 });
 
@@ -26,7 +26,7 @@ test('initial setup reads do not compete with the parent write gate and ignore l
     const report={checks:[],setupNotes:[]};
     const context={useState(value){const index=states.length;states.push(value);return [value,next=>{states[index]=next;}];},useRef:value=>({current:value}),useEffect:fn=>{effect=fn;}};
     const setup=vm.runInNewContext(`(function(${body}return null;})`,context);
-    setup({values:{host:'workbuddy'},task:()=>assert.fail('initial reading must not use the parent write gate'),
+    setup({values:{host:'deepseek-harness'},task:()=>assert.fail('initial reading must not use the parent write gate'),
       api:()=>new Promise(done=>{resolve=done;})});
     const cleanup=effect();
     if(unmount)cleanup();

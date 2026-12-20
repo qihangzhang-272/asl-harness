@@ -27,7 +27,7 @@ def fixture(tmp_path, *, mac=False, secret=None):
     for name, value in {'PROFILE.md':'# Public profile', 'WORKSPACE.md':'# Public view', 'skills/research/SKILL.md':'---\nname: research\ndescription: 已发布研究\n---\n# 已发布研究',
                         'skills/research/SOURCE.md':'# Source\n\n- Origin: local://tests/research\n', 'skills/research/scripts/run.sh':'echo published',
                         'skills/research/.env.example':'EXAMPLE=${KEY}', 'modes/research/MODE.md':'# Public mode',
-                        'modes/research/mode.yaml':'apiVersion: asl-wep/v0.3.0\nkind: ModeProjection\nmetadata:\n  id: research\nspec:\n  skills: [research]\n', 'archive/private.md':'not a delivery',
+                        'modes/research/mode.yaml':'apiVersion: asl-wep/v0.4.0\nkind: ModeProjection\nmetadata:\n  id: research\nspec:\n  skills: [research]\n  architecture:\n    shared: [research]\n    workflows: []\n', 'archive/private.md':'not a delivery',
                         'feedback/private.md':'not a delivery', '.env':'PRIVATE=never',
                         'skills/research/node_modules/private.js':'not a delivery'}.items():
         target = library / name
