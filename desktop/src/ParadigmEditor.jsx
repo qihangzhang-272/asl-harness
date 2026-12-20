@@ -4,7 +4,7 @@ import './graph-editor.css';
 import {useLeaveGuard} from './EditorPage.jsx';
 import PanelResize from './PanelResize.jsx';
 import {
-  LIMITS, SHARED, addParadigm, assignedScopes, commitHistory, createHistory,
+  LIMITS, SHARED, addParadigm, architectureFlowKey, architectureFlows, assignedScopes, commitHistory, createHistory,
   displayTitle, installCandidates, isSkillId, memberIds, mergeInventory,
   normalizeArchitecture, placeSkill, redoHistory, removeParadigm, removeScopeSkill, rootIds,
   saveRequest, sameState, scopeIncludes, scopeOf,  skillIndex,
@@ -14,10 +14,11 @@ import {
 const scopeTitle = (draft, scopeId) => scopeOf(draft, scopeId)?.title?.trim() || scopeId;
 
 export function Placement({mode,value,onChange,required=true}) {
-  if(!mode?.architecture?.paradigms)return null;
+  if(!architectureFlowKey(mode?.architecture))return null;
+  const flows=architectureFlows(mode.architecture);
   return <label className="field"><span>放在哪种工作方式中</span><select aria-label="工作范式归属" value={value||''} onChange={e=>onChange(e.target.value)} required={required}>
     <option value="">选择工作范式或通用能力</option>
-    {mode.architecture.paradigms.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
+    {flows.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
     <option value="shared">通用能力 · 各场景按需使用</option>
   </select></label>;
 }

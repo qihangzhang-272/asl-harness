@@ -220,7 +220,28 @@ def architecture_value(value, allowed=None):
     for index, entry in enumerate(cleaned_flows):
         parent = entry.get('evolves_from')
         if parent is not None and parent not in ids:
-            raise ValueError(f'architecture.{flow_key}[{index}].evolves_from 引用的核心 Workflow 不存在：{parent}')
+            raise ValueError(f'architecture.{flow_key}[{index}].evolves_from 引用的上游 Workflow 不存在：{parent}')
+    parent_by_id = {entry['id']: entry.get('evolves_from') for entry in cleaned_flows}
+    visited: set[str] = set()
+    for entry in cleaned_flows:
+        start = entry['id']
+        if start in visited:
+            continue
+        chain: list[str] = []
+        seen_in_chain: set[str] = set()
+        current = start
+        while current is not None:
+            if current in seen_in_chain:
+                cycle = chain[chain.index(current):] + [current]
+                raise ValueError(
+                    f'architecture.{flow_key} 的 evolves_from 谱系不能形成循环：{" -> ".join(cycle)}'
+                )
+            if current in visited:
+                break
+            seen_in_chain.add(current)
+            chain.append(current)
+            current = parent_by_id.get(current)
+        visited.update(seen_in_chain)
     if allowed is not None and covered != allowed:
         raise ValueError('架构尚未归属的技能：' + '、'.join(sorted(allowed - covered)) + '；请加入具名 Workflow / 工作范式或明确列为通用能力')
     result = {'nodes': [dict(node) for node in nodes], 'shared': list(shared), flow_key: cleaned_flows}
@@ -285,3 +306,57 @@ def place_skills(architecture, skills, placement):
         raise ValueError('请为新加入的技能选择具名 Workflow / 工作范式，或明确选择通用能力')
     return {**architecture, flow_key: [{**p, 'skills': list(dict.fromkeys([*p['skills'], *skills]))}
             if p['id'] == placement else p for p in architecture[flow_key]]}
+
+
+def scaffold_v04_architecture(skills, *, legacy_architecture=None):
+    """Build a valid v0.4 architecture scaffold from a legacy v0.3 Mode without inventing relations."""
+    ordered = list(dict.fromkeys(skills))
+    allowed = set(ordered)
+    nodes = []
+    if isinstance(legacy_architecture, dict) and isinstance(legacy_architecture.get('nodes'), list):
+        seen_nodes = set()
+        for node in legacy_architecture['nodes']:
+            if isinstance(node, dict) and node.get('skill') in allowed and node['skill'] not in seen_nodes:
+                seen_nodes.add(node['skill'])
+                nodes.append(dict(node))
+    legacy_edges = (
+        legacy_architecture.get('edges')
+        if isinstance(legacy_architecture, dict) and isinstance(legacy_architecture.get('edges'), list)
+        else []
+    )
+    valid_edges = []
+    seen_pairs = set()
+    for edge in legacy_edges:
+        if not isinstance(edge, dict):
+            continue
+        src, dst = edge.get('from'), edge.get('to')
+        if src in allowed and dst in allowed and src != dst and (src, dst) not in seen_pairs:
+            seen_pairs.add((src, dst))
+            item = dict(edge)
+            if not isinstance(item.get('label'), str) or not item['label'].strip():
+                item['label'] = '关联'
+            valid_edges.append(item)
+    if valid_edges:
+        flow_skills = list(dict.fromkeys(
+            skill for edge in valid_edges for skill in (edge['from'], edge['to'])
+        ))
+        shared = [skill for skill in ordered if skill not in flow_skills]
+        architecture = {
+            'nodes': nodes,
+            'shared': shared,
+            'workflows': [{
+                'id': 'migrated-v03',
+                'title': '从 v0.3 迁移的技能关系',
+                'kind': 'core',
+                'description': '由旧版 v0.3 快照中的既有连线自动迁移生成；恢复或导入后可继续细化 Workflow。',
+                'skills': flow_skills,
+                'edges': valid_edges,
+            }],
+        }
+        return architecture_value(architecture, allowed), 'scaffold-legacy-edges'
+    architecture = {
+        'nodes': nodes,
+        'shared': ordered,
+        'workflows': [],
+    }
+    return architecture_value(architecture, allowed), 'scaffold-shared'

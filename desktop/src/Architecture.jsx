@@ -3,6 +3,7 @@ import {Box, Layers3, Puzzle, Search, Send, Palette, PenLine, ChartNoAxesCombine
 import MermaidView from '../../packages/asl-canvas/src/MermaidView.jsx';
 import MermaidEdit from '../../packages/asl-canvas/src/MermaidEdit.jsx';
 import {modeDiagramDocument,sharedDiagram,skillNodes,diagramBlock} from '../../packages/asl-canvas/src/mode-diagrams.mjs';
+import {architectureFlows} from '../../packages/asl-canvas/src/graph-model.mjs';
 import {diagramForMode} from '../../packages/asl-canvas/src/presentation.mjs';
 import {diagramsIn,replaceDiagram,appendDiagramTemplate} from '../../packages/asl-canvas/src/mermaid-document.mjs';
 import './graph-editor.css';
@@ -25,7 +26,7 @@ export function ArchitectureMap({mode,skills,onSkill,onEdit,onSaveDocument,histo
   const [chosen,setChosen]=useViewState(`diagram:${mode.path||mode.id}:${initialScope}`,initialScope);
   const document=useMemo(()=>modeDiagramDocument(mode,skills),[mode,skills]);
   const authored=useMemo(()=>diagramsIn(document||''),[document]);
-  const paradigms=mode.architecture?.paradigms||[];
+  const paradigms=architectureFlows(mode.architecture);
   const tabs=authored.length?authored.map((d,i)=>({id:authored.findIndex(other=>other.title===d.title)===i?(paradigms.find(p=>p.title===d.title)?.id||(d.title==='通用能力'?'shared':`document-${i}`)):`document-${i}`,title:d.title})):paradigms.length?paradigms:mode.architecture?.edges?.length?[{id:'legacy',title:'工作架构'}]:[];
   const scopeId=tabs.some(p=>p.id===chosen)||chosen==='shared'?chosen:tabs[0]?.id||'shared';
   const scope=paradigms.find(p=>p.id===scopeId);

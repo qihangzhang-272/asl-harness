@@ -276,3 +276,77 @@ test("undo and redo move between complete drafts and ignore no-op commits", asyn
   assert.equal(undoHistory(fresh), fresh);
   assert.equal(redoHistory(fresh), fresh);
 });
+
+test("workflows container key, all 5 extension fields, and YAML edges survive normalize -> edit -> saveRequest with authored Mermaid", async () => {
+  const { normalizeArchitecture, updateParadigm, saveRequest, materializeArchitecture, placeSkill } = await model();
+  const mode = {
+    id: "product-lab",
+    fingerprint: "fp-123",
+    document: "# Product Lab\n\n```mermaid\nflowchart LR\n  skill_a --> skill_b\n```\n",
+    roots: ["search", "a", "b", "c"],
+    architecture: {
+      nodes: [{ skill: "a", title: "调研" }],
+      shared: ["search"],
+      workflows: [
+        {
+          id: "core-flow",
+          title: "核心主链",
+          kind: "core",
+          description: "标准产品调研主链",
+          entry_criteria: ["明确用户问题", "有竞品样本"],
+          outputs: ["01-brief.md", "02-report.md"],
+          checkpoints: ["核对一手来源", "确认结论边界"],
+          skills: ["a", "b"],
+          edges: [
+            { from: "a", to: "b", label: "调研依据" },
+            { from: "b", to: "a", label: "补充核验", condition: "证据不足时" },
+          ],
+        },
+        {
+          id: "fast-variant",
+          title: "快速变体",
+          kind: "variant",
+          evolves_from: "core-flow",
+          description: "时间受限时从主链演化的快速版",
+          entry_criteria: "需要在半天内形成初判",
+          outputs: "quick-memo.md",
+          checkpoints: "标明未核验假设",
+          skills: ["b", "c"],
+          edges: [{ from: "b", to: "c", label: "初稿" }],
+        },
+      ],
+      layout: { "core-flow": { a: { x: 10, y: 20 } } },
+    },
+  };
+  const draft = normalizeArchitecture(mode.architecture, ["search", "a", "b", "c"]);
+  assert.equal(draft.flowKey, "workflows");
+  const renamed = updateParadigm(draft, "core-flow", { title: "核心主链（修订）" });
+  const req = saveRequest({ mode, draft: renamed, roots: mode.roots });
+  assert.equal("paradigms" in req.architecture, false);
+  assert.equal(Array.isArray(req.architecture.workflows), true);
+  assert.equal(req.architecture.workflows[0].title, "核心主链（修订）");
+  assert.equal(req.architecture.workflows[0].kind, "core");
+  assert.deepEqual(req.architecture.workflows[0].entry_criteria, ["明确用户问题", "有竞品样本"]);
+  assert.deepEqual(req.architecture.workflows[0].outputs, ["01-brief.md", "02-report.md"]);
+  assert.deepEqual(req.architecture.workflows[0].checkpoints, ["核对一手来源", "确认结论边界"]);
+  assert.deepEqual(req.architecture.workflows[0].edges, mode.architecture.workflows[0].edges);
+  assert.equal(req.architecture.workflows[1].kind, "variant");
+  assert.equal(req.architecture.workflows[1].evolves_from, "core-flow");
+  assert.equal(req.architecture.workflows[1].entry_criteria, "需要在半天内形成初判");
+  assert.equal(req.architecture.workflows[1].outputs, "quick-memo.md");
+  assert.equal(req.architecture.workflows[1].checkpoints, "标明未核验假设");
+  assert.deepEqual(req.architecture.workflows[1].edges, mode.architecture.workflows[1].edges);
+
+  // Also check paradigms container stays paradigms and preserves compatible YAML edges
+  const paradigmMode = { ...mode, architecture: { nodes: [], shared: ["search"], paradigms: [{ id: "one", title: "范式一", description: "说明", skills: ["a", "b", "c"], edges: [{ from: "a", to: "b", label: "传递" }] }] } };
+  const pDraft = normalizeArchitecture(paradigmMode.architecture, ["search", "a", "b", "c"]);
+  const pReq = saveRequest({ mode: paradigmMode, draft: updateParadigm(pDraft, "one", { title: "范式一改" }), roots: mode.roots });
+  assert.equal("workflows" in pReq.architecture, false);
+  assert.equal(pReq.architecture.paradigms[0].title, "范式一改");
+  assert.deepEqual(pReq.architecture.paradigms[0].edges, [{ from: "a", to: "b", label: "传递" }]);
+
+  // Moving a skill preserves workflows key and extra fields
+  const moved = materializeArchitecture(placeSkill(draft, "c", "core-flow"));
+  assert.equal("workflows" in moved, true);
+  assert.equal(moved.workflows[0].kind, "core");
+});

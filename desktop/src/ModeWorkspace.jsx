@@ -8,7 +8,7 @@ import {structureItems,editStructure} from '../../packages/asl-canvas/src/mermai
 import {modeDiagramDocument,skillNodes,diagramBlock,withoutSkillNodes} from '../../packages/asl-canvas/src/mode-diagrams.mjs';
 import MermaidEdit from '../../packages/asl-canvas/src/MermaidEdit.jsx';
 import SkillCanvas from './SkillCanvas.jsx';
-import {memberIds} from '../../packages/asl-canvas/src/graph-model.mjs';
+import {architectureFlowKey, memberIds} from '../../packages/asl-canvas/src/graph-model.mjs';
 import {ReadStatus} from './useReadTasks.jsx';
 import {
   candidateImportRequest, localSkillCandidates, modeDocument, readModeDocument,
@@ -62,7 +62,7 @@ export default function ModeWorkspace({
   // paradigms and legacy edge maps are kept exactly as saved.
   const [architecture] = useState(() => {
     const saved = mode?.architecture;
-    if (saved?.paradigms || (Array.isArray(saved?.edges) && saved.edges.length)) return saved;
+    if (architectureFlowKey(saved) || (Array.isArray(saved?.edges) && saved.edges.length)) return saved;
     const shared = Array.isArray(saved?.shared) ? saved.shared : [];
     return {
       nodes: Array.isArray(saved?.nodes) ? saved.nodes : [],

@@ -11,10 +11,46 @@ const SKILL_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const LIBRARY_SKILL_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const COLOR = /^#[a-fA-F0-9]{6}$/;
 const NODE_FIELDS = ['title', 'note', 'icon', 'color'];
+const CORE_FLOW_FIELDS = new Set(['id', 'title', 'description', 'skills', 'edges']);
 const HISTORY_LIMIT = 100;
 
 const unique = (list) => [...new Set(list)];
 const round = (value) => Math.round(value * 100) / 100;
+
+function cloneValue(value) {
+  if (Array.isArray(value)) return value.map(cloneValue);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneValue(item)]));
+  }
+  return value;
+}
+
+function extraFlowFields(flow) {
+  const extra = {};
+  if (!flow || typeof flow !== 'object') return extra;
+  for (const [key, value] of Object.entries(flow)) {
+    if (CORE_FLOW_FIELDS.has(key) || value === undefined) continue;
+    extra[key] = cloneValue(value);
+  }
+  return extra;
+}
+
+/** Return the authored architecture container key ('workflows' or 'paradigms'), or null. */
+export function architectureFlowKey(architecture) {
+  if (!architecture || typeof architecture !== 'object') return null;
+  if (Array.isArray(architecture.workflows)) return 'workflows';
+  if (architecture.flowKey === 'workflows' && Array.isArray(architecture.paradigms)) return 'workflows';
+  if (Array.isArray(architecture.paradigms)) return 'paradigms';
+  return null;
+}
+
+/** Unified reader for both architecture.workflows and legacy architecture.paradigms. */
+export function architectureFlows(architecture) {
+  if (!architecture || typeof architecture !== 'object') return [];
+  if (Array.isArray(architecture.workflows)) return architecture.workflows;
+  if (Array.isArray(architecture.paradigms)) return architecture.paradigms;
+  return [];
+}
 
 export function isSkillId(value) {
   return typeof value === 'string' && SKILL_ID.test(value);
@@ -58,6 +94,11 @@ export function removeRoot(state, id, skills) {
   const roots=state.roots.filter(root=>root!==id);
   const draft=normalizeArchitecture(state.draft,memberIds(roots,skills));
   draft.paradigms=draft.paradigms.filter(paradigm=>paradigm.skills.length);
+  const keptIds=new Set(draft.paradigms.map(paradigm=>paradigm.id));
+  draft.paradigms=draft.paradigms.map(paradigm=>{
+    if(!paradigm.evolves_from||keptIds.has(paradigm.evolves_from))return paradigm;
+    const next={...paradigm};delete next.evolves_from;return next;
+  });
   return {...state,roots,draft};
 }
 
@@ -115,8 +156,10 @@ export function normalizeArchitecture(architecture, members = []) {
   }
   const shared = unique((Array.isArray(source.shared) ? source.shared : []).filter((id) => allowed.has(id)));
   const legacy = Array.isArray(source.edges) ? source.edges : [];
-  const authored = Array.isArray(source.workflows) ? source.workflows
-    : Array.isArray(source.paradigms) ? source.paradigms
+  const flowKey = architectureFlowKey(source) || 'paradigms';
+  const authoredFlows = architectureFlows(source);
+  const authored = architectureFlowKey(source)
+    ? authoredFlows
     : legacy.length ? [{
       id: 'existing', title: '原有技能关系', description: '',
       skills: unique(legacy.flatMap((edge) => [edge?.from, edge?.to])).filter((id) => allowed.has(id)),
@@ -137,6 +180,7 @@ export function normalizeArchitecture(architecture, members = []) {
       edges.push(edgeValue(edge));
     }
     paradigms.push({
+      ...extraFlowFields(paradigm),
       id,
       title: typeof paradigm.title === 'string' ? paradigm.title : '',
       description: typeof paradigm.description === 'string' ? paradigm.description : '',
@@ -157,7 +201,7 @@ export function normalizeArchitecture(architecture, members = []) {
     }
     if (Object.keys(kept).length) layout[scopeId] = kept;
   }
-  return {nodes, shared, paradigms, layout};
+  return {...(flowKey === 'workflows' ? {flowKey: 'workflows'} : {}), nodes, shared, paradigms, layout};
 }
 
 export function scopeOf(draft, scopeId) {
@@ -193,10 +237,16 @@ export function edgeKey(edge) {
 
 function cloneDraft(draft) {
   return {
+    ...(draft.flowKey ? {flowKey: draft.flowKey} : {}),
     nodes: draft.nodes.map((node) => ({...node})),
     shared: [...draft.shared],
     paradigms: draft.paradigms.map((paradigm) => ({
-      ...paradigm, skills: [...paradigm.skills], edges: paradigm.edges.map((edge) => ({...edge})),
+      ...extraFlowFields(paradigm),
+      id: paradigm.id,
+      title: paradigm.title,
+      description: paradigm.description,
+      skills: [...paradigm.skills],
+      edges: paradigm.edges.map((edge) => ({...edge})),
     })),
     layout: Object.fromEntries(Object.entries(draft.layout || {}).map(([scopeId, positions]) => [scopeId, {...positions}])),
   };
@@ -262,7 +312,14 @@ export function updateParadigm(draft, id, patch) {
 export function removeParadigm(draft, id) {
   if (!draft.paradigms.some((paradigm) => paradigm.id === id)) return draft;
   const next = cloneDraft(draft);
-  next.paradigms = next.paradigms.filter((paradigm) => paradigm.id !== id);
+  next.paradigms = next.paradigms
+    .filter((paradigm) => paradigm.id !== id)
+    .map((paradigm) => {
+      if (paradigm.evolves_from !== id) return paradigm;
+      const updated = {...paradigm};
+      delete updated.evolves_from;
+      return updated;
+    });
   const layout = {...next.layout};
   delete layout[id];
   next.layout = layout;
@@ -358,12 +415,14 @@ export function validateDraft({draft, members = []} = {}) {
   return {ok: !errors.length, errors, unassigned};
 }
 
-/** Preserve existing coordinates for compatibility; Mermaid owns new layout. */
+/** Preserve existing coordinates, container key, and workflow extension fields. */
 export function materializeArchitecture(draft) {
+  const flowKey = draft.flowKey === 'workflows' ? 'workflows' : 'paradigms';
   const architecture = {
     nodes: draft.nodes.map(nodeValue),
     shared: [...draft.shared],
-    paradigms: draft.paradigms.map((paradigm) => ({
+    [flowKey]: draft.paradigms.map((paradigm) => ({
+      ...extraFlowFields(paradigm),
       id: paradigm.id,
       title: paradigm.title,
       description: paradigm.description,
@@ -376,19 +435,40 @@ export function materializeArchitecture(draft) {
   return architecture;
 }
 
-/** mode.save request: fingerprint, document and the saved root set are preserved. */
+/** mode.save request: fingerprint, document, container key, extension fields, and compatible edges are preserved. */
 export function saveRequest({mode, draft, roots = []} = {}) {
-  // Authored Mermaid owns relationships; membership edits preserve compatible YAML edges.
-  if(diagramsIn(mode?.document||'').length)draft={...draft,paradigms:draft.paradigms.map(p=>({...p,
-    edges:(mode.architecture?.paradigms?.find(original=>original.id===p.id)?.edges||[])
-      .filter(edge=>p.skills.includes(edge.from)&&p.skills.includes(edge.to))}))};
+  const originalArchitecture = mode?.architecture;
+  const originalFlowKey = architectureFlowKey(originalArchitecture);
+  const originalById = new Map(architectureFlows(originalArchitecture).map((item) => [item.id, item]));
+  const hasAuthoredMermaid = diagramsIn(mode?.document || '').length > 0;
+  const survivingIds = new Set(draft.paradigms.map((item) => item.id));
+  const mergedParadigms = draft.paradigms.map((p) => {
+    const original = originalById.get(p.id);
+    const merged = {
+      ...extraFlowFields(original),
+      ...extraFlowFields(p),
+      id: p.id,
+      title: p.title,
+      description: p.description,
+      skills: [...p.skills],
+      edges: hasAuthoredMermaid
+        ? (original?.edges || []).filter((edge) => p.skills.includes(edge.from) && p.skills.includes(edge.to))
+        : (p.edges || []),
+    };
+    if (merged.evolves_from && !survivingIds.has(merged.evolves_from)) {
+      delete merged.evolves_from;
+    }
+    return merged;
+  });
+  const flowKey = draft.flowKey || originalFlowKey || 'paradigms';
+  const nextDraft = {...draft, flowKey, paradigms: mergedParadigms};
   return {
     operation: 'mode.save',
     id: mode?.id,
     expected: mode?.fingerprint,
     document: mode?.document,
     skills: unique(roots.filter(isSkillId)),
-    architecture: materializeArchitecture(draft),
+    architecture: materializeArchitecture(nextDraft),
   };
 }
 
