@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import yaml
-from .map_schema import icon_value, architecture_value
+from .map_schema import icon_value, architecture_value, architecture_flow_key
 
 
 MODE_API_VERSION = "asl-wep/v0.4.0"
@@ -181,9 +181,12 @@ def package_fingerprint(package: Path, *, ignored_names: frozenset[str] = frozen
 
 def _scan_authored_material(root: Path, scan_roots: list[Path] | None = None) -> tuple[str, ...]:
     generated: set[str] = set()
-    scan_roots = scan_roots if scan_roots is not None else [root / "skills", root / "modes"] + [
-        root / directory for directory in LIFECYCLE_AREAS
-    ]
+    if scan_roots is None:
+        scan_roots = [root / "skills", root / "modes"] + [
+            root / directory for directory in LIFECYCLE_AREAS
+        ]
+        if (root / "workflows").is_dir():
+            scan_roots.append(root / "workflows")
     for scan_root in scan_roots:
         entries = [(scan_root.parent, [], [scan_root.name])] if scan_root.is_file() else os.walk(scan_root)
         for current, directories, files in entries:
@@ -358,8 +361,8 @@ def _read_mode(package: Path, mode_id: str) -> Mode:
         else:
             issue = 'spec.skills 必须是非空、无重复的有效技能 ID 列表'
         raise HarnessError('MODE_INVALID', f'{package / "mode.yaml"}：{issue}。可交给 AI 修复后重新检查。')
-    if authored['apiVersion'] == MODE_API_VERSION and (not isinstance(spec.get('architecture'), dict) or 'paradigms' not in spec['architecture']):
-        raise HarnessError('MODE_INVALID', f'Mode {mode_id} 的 v0.4 定义必须包含 spec.architecture.shared 与 paradigms')
+    if authored['apiVersion'] == MODE_API_VERSION and architecture_flow_key(spec.get('architecture')) is None:
+        raise HarnessError('MODE_INVALID', f'Mode {mode_id} 的 v0.4 定义必须包含 spec.architecture.shared 与 workflows（或兼容字段 paradigms）')
     return Mode(
         id=mode_id,
         path=package,
@@ -499,7 +502,6 @@ class Workspace:
             path
             for path in (
                 resolved / "workspace.yaml",
-                resolved / "workflows",
                 resolved / ".asl" / "runs",
             )
             if path.exists()
@@ -508,7 +510,7 @@ class Workspace:
             names = ", ".join(str(path.relative_to(resolved)) for path in legacy)
             raise HarnessError(
                 "LEGACY_LAYOUT_PRESENT",
-                f"v0.3 Environment cannot contain legacy active surfaces: {names}",
+                f"Environment cannot contain legacy active surfaces: {names}",
             )
         if read_only:
             for name in ('WORKSPACE.md', 'PROFILE.md', 'skills', 'modes', *LIFECYCLE_AREAS):

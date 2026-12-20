@@ -1,4 +1,4 @@
-"""Mode working paradigms and visual vocabulary, never an execution scheduler."""
+"""Mode multi-workflow architecture and visual vocabulary, never an execution scheduler."""
 import math
 import re
 import xml.etree.ElementTree as ET
@@ -7,7 +7,37 @@ ICON_NAMES = {'Box', 'Search', 'Send', 'Palette', 'PenLine', 'ChartNoAxesCombine
 EDGE_KEYS = {'from', 'to', 'label', 'condition', 'sourceHandle', 'targetHandle'}
 EDGE_HANDLES = {'top', 'right', 'bottom', 'left'}
 COORDINATE_LIMIT = 100000
-ARCHITECTURE_KEYS = {'nodes', 'edges', 'shared', 'paradigms', 'layout'}
+ARCHITECTURE_KEYS = {'nodes', 'edges', 'shared', 'paradigms', 'workflows', 'layout'}
+WORKFLOW_REQUIRED_KEYS = {'id', 'title', 'description', 'skills', 'edges'}
+WORKFLOW_OPTIONAL_KEYS = {'kind', 'entry_criteria', 'outputs', 'evolves_from', 'checkpoints'}
+WORKFLOW_KINDS = {'core', 'variant', 'optional'}
+
+
+def architecture_flow_key(architecture):
+    if not isinstance(architecture, dict):
+        return None
+    if 'workflows' in architecture:
+        return 'workflows'
+    if 'paradigms' in architecture:
+        return 'paradigms'
+    return None
+
+
+def architecture_flows(architecture):
+    key = architecture_flow_key(architecture)
+    return list(architecture[key]) if key and isinstance(architecture.get(key), list) else []
+
+
+def _text_or_list(value, location, *, str_limit=400, item_limit=200, max_items=16):
+    if isinstance(value, str):
+        if not value.strip() or len(value) > str_limit:
+            raise ValueError(f'{location} 需为 1–{str_limit} 字的非空文本或非空文本列表')
+        return value
+    if isinstance(value, list):
+        if not value or len(value) > max_items or any(not isinstance(item, str) or not item.strip() or len(item) > item_limit for item in value):
+            raise ValueError(f'{location} 列表需包含 1–{max_items} 项，每项为 1–{item_limit} 字的非空文本')
+        return list(value)
+    raise ValueError(f'{location} 需为非空文本或文本列表')
 
 
 def _coordinate_value(value, location):
@@ -91,7 +121,9 @@ def architecture_value(value, allowed=None):
     if value is None:
         return None
     if not isinstance(value, dict) or set(value) - ARCHITECTURE_KEYS:
-        raise ValueError('架构仅支持 nodes、shared、paradigms、layout；旧版可读取 edges')
+        raise ValueError('架构仅支持 nodes、shared、workflows、paradigms、layout；旧版可读取 edges')
+    if 'workflows' in value and 'paradigms' in value:
+        raise ValueError('architecture.workflows 与 architecture.paradigms 不能同时存在；请使用其一（推荐 workflows）')
     nodes, links = value.get('nodes', []), value.get('edges', [])
     if not isinstance(nodes, list) or len(nodes) > 120 or not isinstance(links, list) or len(links) > 240:
         raise ValueError('单个架构最多 120 个节点、240 条关系')
@@ -119,15 +151,16 @@ def architecture_value(value, allowed=None):
         if pair in seen or pair[0] == pair[1] or allowed is not None and not set(pair) <= allowed:
             raise ValueError('架构关系必须连接当前 Mode 内的不同技能，且不能重复')
         seen.add(pair)
-    if 'paradigms' not in value and 'shared' not in value:
+    if 'workflows' not in value and 'paradigms' not in value and 'shared' not in value:
         legacy = {'nodes': [dict(node) for node in nodes], 'edges': [dict(link) for link in links]}
         if 'layout' in value:
             legacy['layout'] = layout_value(value['layout'], {})
         return legacy
     if links:
-        raise ValueError('新版架构的关系应放在具体 paradigm.edges 中，不保留全局 edges')
+        raise ValueError('新版架构的关系应放在具体 workflow/paradigm 的 edges 中，不保留全局 edges')
     shared = value.get('shared', [])
-    paradigms = value.get('paradigms', [])
+    flow_key = 'workflows' if 'workflows' in value else 'paradigms'
+    flows = value.get(flow_key, [])
     def members(ids, location):
         if (not isinstance(ids, list) or any(not isinstance(s, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,79}', s) for s in ids)
                 or len(ids) != len(set(ids)) or allowed is not None and not set(ids) <= allowed):
@@ -135,38 +168,68 @@ def architecture_value(value, allowed=None):
         return set(ids)
     covered = members(shared, 'architecture.shared')
     contexts = {'shared': set(covered)}
-    if not isinstance(paradigms, list) or len(paradigms) > 24:
-        raise ValueError('architecture.paradigms 最多保存 24 个工作范式')
+    if not isinstance(flows, list) or len(flows) > 24:
+        raise ValueError(f'architecture.{flow_key} 最多保存 24 条具名 Workflow / 工作范式')
     ids = set()
-    for index, paradigm in enumerate(paradigms):
-        location = f'architecture.paradigms[{index}]'
-        if not isinstance(paradigm, dict) or set(paradigm) != {'id', 'title', 'description', 'skills', 'edges'}:
-            raise ValueError(f'{location} 需要 id、title、description、skills、edges')
-        pid = paradigm['id']
+    cleaned_flows = []
+    for index, item in enumerate(flows):
+        location = f'architecture.{flow_key}[{index}]'
+        if not isinstance(item, dict) or not WORKFLOW_REQUIRED_KEYS <= set(item) <= (WORKFLOW_REQUIRED_KEYS | WORKFLOW_OPTIONAL_KEYS):
+            raise ValueError(
+                f'{location} 必填 id、title、description、skills、edges，'
+                f'可选 kind、entry_criteria、outputs、evolves_from、checkpoints'
+            )
+        pid = item['id']
         if not isinstance(pid, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,79}', pid) or pid in ids or pid == 'shared':
             raise ValueError(f'{location}.id 必须唯一，使用小写英文、数字和短横线')
         ids.add(pid)
         for field, limit in (('title', 80), ('description', 1200)):
-            if not isinstance(paradigm[field], str) or not paradigm[field].strip() or len(paradigm[field]) > limit:
-                raise ValueError(f'{location}.{field} 需为 1–{limit} 字，说明范式名称与工作方式')
-        assigned = members(paradigm['skills'], location + '.skills')
+            if not isinstance(item[field], str) or not item[field].strip() or len(item[field]) > limit:
+                raise ValueError(f'{location}.{field} 需为 1–{limit} 字，说明名称与适用方式')
+        assigned = members(item['skills'], location + '.skills')
         if not assigned or assigned.intersection(shared):
             raise ValueError(f'{location}.skills 不能为空，通用技能只放 shared')
-        architecture_value({'edges': paradigm['edges']}, assigned)
-        if any(not edge.get('label', '').strip() for edge in paradigm['edges']):
+        architecture_value({'edges': item['edges']}, assigned)
+        if any(not edge.get('label', '').strip() for edge in item['edges']):
             raise ValueError(f'{location}.edges 每条关联都需要 label，说明传递、反馈或选择条件')
+        entry = {
+            'id': pid,
+            'title': item['title'],
+            'description': item['description'],
+            'skills': list(item['skills']),
+            'edges': [dict(e) for e in item['edges']],
+        }
+        if 'kind' in item:
+            if not isinstance(item['kind'], str) or item['kind'] not in WORKFLOW_KINDS:
+                raise ValueError(f'{location}.kind 只能是 core、variant 或 optional')
+            entry['kind'] = item['kind']
+        if 'entry_criteria' in item:
+            entry['entry_criteria'] = _text_or_list(item['entry_criteria'], f'{location}.entry_criteria', max_items=12)
+        if 'outputs' in item:
+            entry['outputs'] = _text_or_list(item['outputs'], f'{location}.outputs', max_items=16)
+        if 'checkpoints' in item:
+            entry['checkpoints'] = _text_or_list(item['checkpoints'], f'{location}.checkpoints', max_items=16)
+        if 'evolves_from' in item:
+            parent = item['evolves_from']
+            if not isinstance(parent, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,79}', parent) or parent == pid:
+                raise ValueError(f'{location}.evolves_from 需引用同一 Mode 下另一条 Workflow 的有效 ID')
+            entry['evolves_from'] = parent
+        cleaned_flows.append(entry)
         covered.update(assigned)
         contexts[pid] = set(assigned)
+    for index, entry in enumerate(cleaned_flows):
+        parent = entry.get('evolves_from')
+        if parent is not None and parent not in ids:
+            raise ValueError(f'architecture.{flow_key}[{index}].evolves_from 引用的核心 Workflow 不存在：{parent}')
     if allowed is not None and covered != allowed:
-        raise ValueError('架构尚未归属的技能：' + '、'.join(sorted(allowed - covered)) + '；请加入工作范式或明确列为通用能力')
-    result = {'nodes': [dict(node) for node in nodes], 'shared': list(shared),
-              'paradigms': [{**p, 'skills': list(p['skills']), 'edges': [dict(e) for e in p['edges']]} for p in paradigms]}
+        raise ValueError('架构尚未归属的技能：' + '、'.join(sorted(allowed - covered)) + '；请加入具名 Workflow / 工作范式或明确列为通用能力')
+    result = {'nodes': [dict(node) for node in nodes], 'shared': list(shared), flow_key: cleaned_flows}
     if 'layout' in value:
         result['layout'] = layout_value(value['layout'], contexts)
     return result
 
 
-def _pruned_layout(layout, shared, paradigms):
+def _pruned_layout(layout, shared, flows):
     """Drop coordinates whose scope no longer exists or whose member was removed."""
     if not isinstance(layout, dict):
         return {}
@@ -175,11 +238,11 @@ def _pruned_layout(layout, shared, paradigms):
         members = {skill: point for skill, point in layout['shared'].items() if skill in shared}
         if members:
             kept['shared'] = members
-    for paradigm in paradigms:
-        scope = paradigm['id']
+    for flow in flows:
+        scope = flow['id']
         if scope not in layout:
             continue
-        skills = set(paradigm['skills'])
+        skills = set(flow['skills'])
         members = {skill: point for skill, point in layout[scope].items() if skill in skills}
         if members:
             kept[scope] = members
@@ -191,14 +254,22 @@ def prune_architecture(value, allowed):
         return None
     allowed = set(allowed)
     nodes = [node for node in value.get('nodes', []) if node['skill'] in allowed]
-    if 'paradigms' in value:
+    flow_key = architecture_flow_key(value)
+    if flow_key is not None:
         shared = [s for s in value.get('shared', []) if s in allowed]
-        paradigms = [{**p, 'skills': [s for s in p['skills'] if s in allowed],
+        surviving = [{**p, 'skills': [s for s in p['skills'] if s in allowed],
             'edges': [e for e in p['edges'] if {e['from'], e['to']} <= allowed]}
-            for p in value['paradigms'] if set(p['skills']) & allowed]
-        pruned = {'nodes': nodes, 'shared': shared, 'paradigms': paradigms}
+            for p in value[flow_key] if set(p['skills']) & allowed]
+        surviving_ids = {p['id'] for p in surviving}
+        cleaned = []
+        for p in surviving:
+            item = dict(p)
+            if 'evolves_from' in item and item['evolves_from'] not in surviving_ids:
+                item.pop('evolves_from', None)
+            cleaned.append(item)
+        pruned = {'nodes': nodes, 'shared': shared, flow_key: cleaned}
         if 'layout' in value:
-            layout = _pruned_layout(value['layout'], set(shared), paradigms)
+            layout = _pruned_layout(value['layout'], set(shared), cleaned)
             if layout:
                 pruned['layout'] = layout
         return pruned
@@ -212,11 +283,12 @@ def prune_architecture(value, allowed):
 
 def place_skills(architecture, skills, placement):
     """Explicit placement of new members; never infer business relations."""
-    if not skills or not architecture or 'paradigms' not in architecture:
+    flow_key = architecture_flow_key(architecture)
+    if not skills or not architecture or flow_key is None:
         return architecture
     if placement == 'shared':
         return {**architecture, 'shared': list(dict.fromkeys([*architecture['shared'], *skills]))}
-    if placement not in {p['id'] for p in architecture['paradigms']}:
-        raise ValueError('请为新加入的技能选择工作范式，或明确选择通用能力')
-    return {**architecture, 'paradigms': [{**p, 'skills': list(dict.fromkeys([*p['skills'], *skills]))}
-            if p['id'] == placement else p for p in architecture['paradigms']]}
+    if placement not in {p['id'] for p in architecture[flow_key]}:
+        raise ValueError('请为新加入的技能选择具名 Workflow / 工作范式，或明确选择通用能力')
+    return {**architecture, flow_key: [{**p, 'skills': list(dict.fromkeys([*p['skills'], *skills]))}
+            if p['id'] == placement else p for p in architecture[flow_key]]}

@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from .map_schema import architecture_flow_key, architecture_flows
 from .workspace import GENERATED_DIRECTORIES, HarnessError, Workspace, package_fingerprint
 
 
@@ -198,12 +199,25 @@ def _mode_instructions(workspace: Workspace, mode_id: str) -> str:
         raise HarnessError("HOST_INSTRUCTION_COLLISION", "MODE.md contains ASL markers")
     architecture = mode.architecture or {}
     authored_diagram = re.search(r'(?im)^[ \t>]*(?:`{3,}|~{3,})[ \t]*mermaid\b', mode.document)
+    flow_key = architecture_flow_key(architecture)
     patterns = []
-    for item in architecture.get('paradigms', []):
+    for item in architecture_flows(architecture):
         relations = '' if authored_diagram else '\n'.join(f"- {edge['from']} → {edge['to']}：{edge['label']}" for edge in item['edges'])
-        patterns.append(f"#### {item['title']}\n\n{item['description']}\n\n技能：{', '.join(item['skills'])}\n{relations}")
-    architecture_text = ('### Work paradigms\n\n常用组合供当前任务选择，不强制依次执行。\n\n'
-        + '\n\n'.join(patterns) + '\n\n通用能力（各范式按需使用）：' + ', '.join(architecture.get('shared', []))) if 'paradigms' in architecture else ''
+        meta_lines = []
+        if item.get('kind'):
+            meta_lines.append(f"类型：{item['kind']}")
+        if item.get('evolves_from'):
+            meta_lines.append(f"演化自：{item['evolves_from']}")
+        for label, field in (('适用入口', 'entry_criteria'), ('阶段产物', 'outputs'), ('质量检查点', 'checkpoints')):
+            val = item.get(field)
+            if isinstance(val, list):
+                meta_lines.append(f"{label}：{'；'.join(val)}")
+            elif isinstance(val, str):
+                meta_lines.append(f"{label}：{val}")
+        meta_block = ('\n' + '\n'.join(meta_lines) + '\n') if meta_lines else '\n'
+        patterns.append(f"#### {item['title']}\n\n{item['description']}{meta_block}\n技能：{', '.join(item['skills'])}\n{relations}")
+    architecture_text = ('### Workflows\n\n支持在同一 Mode 下按场景选择并逐步培养多条具名可选 Workflow（从核心主链自然生长出分支与变体）；不把所有任务锁死进单一线性管道，也不在 Harness 中引入第二调度器。\n\n'
+        + '\n\n'.join(patterns) + '\n\n通用能力（各 Workflow 按需使用）：' + ', '.join(architecture.get('shared', []))) if flow_key is not None else ''
     if MANAGED_START in architecture_text or MANAGED_END in architecture_text:
         raise HarnessError('HOST_INSTRUCTION_COLLISION', 'Mode architecture contains ASL markers')
     return f"""## ASL current Mode: {mode_id}
@@ -222,7 +236,7 @@ Environment truth: `{workspace.root}`
 
 ### Hard rules
 
-1. This Mode is a broad working environment and Skill subgraph, not a Workflow or fixed sequence.
+1. This Mode is a working environment and Skill subgraph that supports multiple named, optional, cultivatable Workflows (growing variants and branches from a core flow as needed). Never force every task into a single rigid linear pipeline, and never introduce a second execution scheduler.
 2. Choose projected Skills dynamically from the user's Goal and current context. Reading scope and methods belong to the selected Skill and the Host's judgment, not a Harness-wide loading rule. Harness does not rewrite conflicting business Skill rules.
 3. Skills remain complete local packages. Follow their runtime dependency notes and use this Host's native tools, MCP, login, permission, and plugin mechanisms; existing Host tools need no extra Skill wrapper. A user-directed Skill source may be integrated directly after checking relevant provenance and requirements; Candidate and Trial are only for concrete uncertainty.
 4. Keep task outputs in the user's chosen project or output location, following the relevant Skill's temporary-storage rules. No directory named Case is required. Do not automatically turn task materials into long-term Skills or Profile content.
@@ -231,7 +245,7 @@ Environment truth: `{workspace.root}`
    Mode organization does not authorize changing Skill content. Before modifying Skill instructions, scripts, references or assets, explain the exact files, changes and impact and obtain explicit user confirmation in this Host. Then use the same CLI write gate.
 7. High-impact deletion, publication, payment, login, private-data access, messages, or external writes still require the current Host's native user-authorization boundary. Mode selection never grants that authority.
 
-The current Host is the only executor. ASL Harness validates and projects this Mode; it does not route Skills, run a graph, or maintain a second Agent loop.
+The current Host is the only executor. ASL Harness validates and projects this Mode and its declarative Workflows; it does not route Skills, run a graph, or maintain a second Agent loop.
 """
 
 

@@ -15,7 +15,7 @@ description: 当用户要初始化、检查、维护或演化 ASL Environment，
 
 ## 选择与投影 Mode
 
-1. Mode 是会反复进入的业务工作状态，以完整 Skill 为能力单位。当前协议允许技能根、分类与 `spec.architecture` 技能关联，也允许 Mermaid 表达分支、汇合和反馈；这些是可编辑的协作地图，不是强制执行顺序。不增加用户、revision、plane 或维护权限。
+1. Mode 是会反复进入的业务工作状态，以完整 Skill 为能力单位。当前协议允许技能根、分类与 `spec.architecture`（支持 `workflows` 与兼容字段 `paradigms`），支持在同一 Mode 下按场景选择并逐步培养多条具名可选 Workflow（从核心主链自然生长出分支与变体），也允许 Mermaid 表达分支、汇合和反馈；绝不把所有任务锁死进单一线性管道，也不增加运行态、第二调度器、用户、revision、plane 或维护权限。
 2. 用户明确选择时直接使用。只有一个合理 Mode 时当前 Host 可以判断；实质歧义会改变结果时只问一个简短问题。
 3. Codex App、Claude Code 与 DeepSeek 项目分别使用 `host.project --host-id codex-app|claude-code|deepseek-harness`，随后运行同宿主的 `host.verify`。
 4. DeepSeek 长期工作状态使用 `deepseek.preset.export` 从已知可启动的 base preset 复制并替换 persona 与 Skill 根，同时写入官方 `dsh-hooks-codex` bridge 的 ASL Hook 配置，随后运行 `deepseek.preset.verify`。Mode 映射为 Agent Preset，不映射成整个 Profile。
@@ -43,7 +43,7 @@ description: 当用户要初始化、检查、维护或演化 ASL Environment，
 
 ## 边界
 
-- 不创建 Workflow、Run、第二 Agent、事件总线或隐藏路由。
+- 不把所有任务锁死进单一线性管道，也不在 Harness 中引入运行态（`.asl/runs`）、第二调度器、第二 Agent、事件总线或隐藏路由；声明式多 Workflow 由 `spec.architecture.workflows`（兼容 `paradigms`）与可选 `workflows/` 文档承载，由当前 Host 按场景自主选用。
 - 不把系统维护、能力发现或“第二大脑”包装成业务 Mode；它们属于本入口和 Harness 的确定性代码。
 - 不从点击、停留、沉默、耗时或重试推断长期偏好；只有用户明确反馈可以写入 `feedback/`。
 - 不把所有 Skill、Case、反馈和历史一次性塞入上下文；按目标逐层读取。

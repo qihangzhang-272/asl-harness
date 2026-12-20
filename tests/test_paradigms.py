@@ -153,3 +153,90 @@ def test_authored_mermaid_is_the_only_relationship_sent_to_host(tmp_path, fence,
     assert 'creator, foundation' in text
     assert '过时关系不得重复输出' not in text
     assert (package / 'MODE.md').read_text(encoding='utf-8') == document
+
+
+def test_multi_workflow_architecture_and_semantic_extensions_roundtrip(tmp_path: Path):
+    from asl_harness.adapters import _mode_instructions
+    from asl_harness.map_schema import architecture_value, prune_architecture, place_skills
+    from test_mode_only import _skill
+
+    root = _environment(tmp_path)
+    _skill(root, 'polish')
+    arch = {
+        'nodes': [],
+        'shared': ['foundation'],
+        'workflows': [
+            {
+                'id': 'core-article',
+                'title': '核心长文主链',
+                'kind': 'core',
+                'description': '从选题与资料核对到成稿交付的核心工作流。',
+                'entry_criteria': '需要发布完整深度长文',
+                'outputs': ['01-outline.md', 'final-article.md'],
+                'checkpoints': ['核对事实来源', '完成语言润色'],
+                'skills': ['creator'],
+                'edges': [],
+            },
+            {
+                'id': 'fast-polish',
+                'title': '快编润色变体',
+                'kind': 'variant',
+                'evolves_from': 'core-article',
+                'description': '已有初稿时跳过重型研究，直接精修润色。',
+                'entry_criteria': ['已有用户初稿', '不需要全新调研'],
+                'outputs': 'polished.md',
+                'checkpoints': '保留原意并消除空话',
+                'skills': ['creator', 'polish'],
+                'edges': [{'from': 'creator', 'to': 'polish', 'label': '初稿交接'}],
+            },
+        ],
+    }
+    mode = management.catalog(root)['modes'][0]
+    management.edit(root, {
+        'operation': 'mode.save',
+        'id': mode['id'],
+        'expected': mode['fingerprint'],
+        'skills': ['creator', 'polish'],
+        'document': mode['document'],
+        'architecture': arch,
+    })
+
+    workspace = Workspace.open(root)
+    saved = workspace.modes[mode['id']].architecture
+    assert saved == arch
+    assert management.catalog(root)['modes'][0]['architectureStatus'] == 'defined'
+
+    instructions = _mode_instructions(workspace, mode['id'])
+    assert '### Workflows' in instructions
+    assert '核心长文主链' in instructions
+    assert '演化自：core-article' in instructions
+    assert '适用入口：需要发布完整深度长文' in instructions
+    assert '阶段产物：01-outline.md；final-article.md' in instructions
+    assert '质量检查点：核对事实来源；完成语言润色' in instructions
+    assert 'not a Workflow' not in instructions
+    assert 'second execution scheduler' in instructions
+
+    # Placement works with workflows key
+    placed = place_skills(saved, ['extra'], 'fast-polish')
+    assert placed['workflows'][1]['skills'] == ['creator', 'polish', 'extra']
+
+    # Pruning drops dangling evolves_from if parent workflow disappears
+    pruned = prune_architecture(saved, {'foundation', 'polish'})
+    assert [w['id'] for w in pruned['workflows']] == ['fast-polish']
+    assert 'evolves_from' not in pruned['workflows'][0]
+
+    # Validation rejects dual keys, invalid kind, self/dangling evolves_from, unknown keys
+    with pytest.raises(ValueError, match='不能同时存在'):
+        architecture_value({**arch, 'paradigms': []}, {'foundation', 'creator', 'polish'})
+    bad_kind = {**arch, 'workflows': [{**arch['workflows'][0], 'kind': 'linear'}]}
+    with pytest.raises(ValueError, match='kind'):
+        architecture_value(bad_kind, {'foundation', 'creator'})
+    bad_parent = {**arch, 'workflows': [{**arch['workflows'][0], 'evolves_from': 'missing-flow'}]}
+    with pytest.raises(ValueError, match='evolves_from'):
+        architecture_value(bad_parent, {'foundation', 'creator'})
+    bad_self = {**arch, 'workflows': [{**arch['workflows'][0], 'evolves_from': 'core-article'}]}
+    with pytest.raises(ValueError, match='evolves_from'):
+        architecture_value(bad_self, {'foundation', 'creator'})
+    bad_extra = {**arch, 'workflows': [{**arch['workflows'][0], 'scheduler': 'auto'}]}
+    with pytest.raises(ValueError, match='可选'):
+        architecture_value(bad_extra, {'foundation', 'creator'})

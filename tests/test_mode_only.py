@@ -100,7 +100,7 @@ def test_workspace_opens_mode_graph_and_ignores_cultivation_areas(tmp_path: Path
     }
 
 
-@pytest.mark.parametrize("legacy", ["workspace.yaml", "workflows", ".asl/runs"])
+@pytest.mark.parametrize("legacy", ["workspace.yaml", ".asl/runs"])
 def test_workspace_rejects_legacy_active_surfaces(tmp_path: Path, legacy: str) -> None:
     root = _environment(tmp_path)
     path = root / legacy
@@ -112,6 +112,20 @@ def test_workspace_rejects_legacy_active_surfaces(tmp_path: Path, legacy: str) -
     with pytest.raises(HarnessError, match="legacy active surfaces") as captured:
         Workspace.open(root)
     assert captured.value.code == "LEGACY_LAYOUT_PRESENT"
+
+
+def test_workspace_allows_declarative_workflows_directory_and_scans_secrets(tmp_path: Path) -> None:
+    root = _environment(tmp_path)
+    _write(root / "workflows" / "editorial-core.md", "# Core Workflow\n\nDeclarative workflow guide.\n")
+    _write(root / "modes" / "creator-studio" / "workflows" / "quick-visual.md", "# Quick Visual\n")
+
+    workspace = Workspace.open(root)
+    assert "creator-studio" in workspace.modes
+
+    _write(root / "workflows" / ".env", "SECRET=1\n")
+    with pytest.raises(HarnessError) as captured:
+        Workspace.open(root)
+    assert captured.value.code == "SECRET_FILE_PRESENT"
 
 
 def test_workspace_rejects_missing_and_cyclic_dependencies(tmp_path: Path) -> None:
