@@ -10,7 +10,8 @@ import tempfile
 import threading
 import yaml
 
-from .workspace import HarnessError, _safe_id, _UniqueKeyLoader, safe_write_path
+from .map_schema import architecture_flow_key, scaffold_v04_architecture
+from .workspace import HarnessError, MODE_API_VERSION, Workspace, _safe_id, _UniqueKeyLoader, safe_write_path
 from .portable import OMIT, SECRET_NAMES, _review, _safe_path
 
 
@@ -166,7 +167,7 @@ def _note(root: Path, revision: str) -> dict | None:
     return {'document': document, 'fingerprint': hashlib.sha256(content).hexdigest()}
 
 
-def _snapshot(root: Path, mode: str, revision: str) -> dict:
+def _snapshot_with_version(root: Path, mode: str, revision: str) -> tuple[dict, str | None]:
     document = _blob(root, revision, f'modes/{mode}/MODE.md', limit=1024 * 1024).decode('utf-8')
     raw = _blob(root, revision, f'modes/{mode}/mode.yaml', limit=1024 * 1024)
     try:
@@ -177,10 +178,17 @@ def _snapshot(root: Path, mode: str, revision: str) -> dict:
         skills = spec['skills']
         if not isinstance(skills, list) or not skills or any(not isinstance(value, str) for value in skills):
             raise ValueError()
-        return {'document': document, 'skills': skills,
-                'capabilities': spec.get('capabilities'), 'architecture': spec.get('architecture')}
+        api_version = data.get('apiVersion') if isinstance(data.get('apiVersion'), str) else None
+        return ({'document': document, 'skills': skills,
+                 'capabilities': spec.get('capabilities'), 'architecture': spec.get('architecture')},
+                api_version)
     except (KeyError, TypeError, AttributeError, ValueError, yaml.YAMLError) as error:
         raise HarnessError('HISTORY_INVALID', '这个版本没有可读取的模式结构') from error
+
+
+def _snapshot(root: Path, mode: str, revision: str) -> dict:
+    snapshot, _ = _snapshot_with_version(root, mode, revision)
+    return snapshot
 
 
 def history(root: str | Path, *, mode: str | None = None, revision: str | None = None,
@@ -347,6 +355,23 @@ def annotate(root: str | Path, revision: str, document: str, *, expected: str | 
     return {'document': content.decode('utf-8'), 'fingerprint': hashlib.sha256(content).hexdigest()}
 
 
+def _closure_for_skills(workspace: Workspace, roots: list[str]) -> list[str]:
+    ordered: list[str] = []
+    seen: set[str] = set()
+
+    def visit(skill_id: str) -> None:
+        if skill_id in seen or skill_id not in workspace.skills:
+            return
+        seen.add(skill_id)
+        ordered.append(skill_id)
+        for required in workspace.skills[skill_id].requires:
+            visit(required)
+
+    for skill_id in roots:
+        visit(skill_id)
+    return ordered
+
+
 def restore_mode(root: str | Path, mode: str, revision: str, *, expected: str, check: bool = False) -> dict:
     """Restore structure through the normal write/render gate, never reset Git or Skills."""
     from . import management
@@ -354,10 +379,35 @@ def restore_mode(root: str | Path, mode: str, revision: str, *, expected: str, c
     if not _repository(root):
         raise HarnessError('HISTORY_UNAVAILABLE', '这个工作库尚无 Git 记录')
     _checked_revision(root, revision, _refs(root, mode))
-    snapshot = _snapshot(root, mode, revision)
+    snapshot, api_version = _snapshot_with_version(root, mode, revision)
     request = {'operation': 'mode.save', 'id': mode, 'expected': expected, **snapshot}
+    migration = None
+    if api_version == 'asl-wep/v0.3.0' and architecture_flow_key(snapshot.get('architecture')) is None:
+        workspace = Workspace.open(root)
+        if all(skill_id in workspace.skills for skill_id in snapshot['skills']):
+            closure = _closure_for_skills(workspace, snapshot['skills'])
+            try:
+                upgraded_arch, strategy = scaffold_v04_architecture(
+                    closure, legacy_architecture=snapshot.get('architecture')
+                )
+            except ValueError as error:
+                raise HarnessError('MODE_INVALID', f'无法从 v0.3 历史快照生成 v0.4 架构脚手架：{error}') from error
+            request['architecture'] = upgraded_arch
+            migration = {
+                'upgraded': True,
+                'fromVersion': api_version,
+                'toVersion': MODE_API_VERSION,
+                'strategy': strategy,
+                'architecture': upgraded_arch,
+                'message': (
+                    '检测到 v0.3 历史快照（缺少 v0.4 architecture），已按原有技能成员自动生成兼容的 v0.4 架构脚手架；'
+                    '原始历史快照保持只读未改动，恢复后可按需整理具名 Workflow。'
+                ),
+            }
     # The existing command owns locking, one render gate, saving, and the new history entry.
     result = management.edit(root, request, check=check)
     result.update(revision=revision, snapshot=snapshot,
                   scope=[f'modes/{mode}/MODE.md', f'modes/{mode}/mode.yaml'])
+    if migration is not None:
+        result['migration'] = migration
     return result

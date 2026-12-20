@@ -22,6 +22,8 @@
   ],
   "scripts": {
     "build": "node build.mjs",
+    "verify-pack": "node verify-pack.mjs",
+    "prepack": "node verify-pack.mjs",
     "test": "node --test test/*.test.cjs"
   },
   "engines": {

@@ -29,6 +29,14 @@ _held_locks = threading.local()
 
 
 def _lock_directory() -> Path:
+    """Resolve cooperative write-lock directory.
+
+    Precedence:
+    1. ASL_HARNESS_LOCK_DIR (explicit override)
+    2. User cache directory (Windows: %LOCALAPPDATA%/asl-harness/locks;
+       POSIX: $XDG_CACHE_HOME/asl-harness/locks or ~/.cache/asl-harness/locks)
+    3. System temp directory fallback
+    """
     override = os.environ.get('ASL_HARNESS_LOCK_DIR', '').strip()
     if override:
         return Path(override).expanduser().resolve()
@@ -59,10 +67,30 @@ def environment_write_lock(root: str | Path):
         return
     # ponytail: one nonblocking Environment lock includes rendering; stage outside it only if write contention warrants it.
     directory = _lock_directory()
-    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        if directory.exists() and not directory.is_dir():
+            raise HarnessError(
+                'LOCK_DIR_UNAVAILABLE',
+                f'写锁目录路径已存在且不是目录（普通文件占坑）：{directory}',
+            )
+        directory.mkdir(parents=True, exist_ok=True)
+    except HarnessError:
+        raise
+    except OSError as error:
+        raise HarnessError(
+            'LOCK_DIR_UNAVAILABLE',
+            f'写锁目录不可用或无权写入：{directory}（{error}）',
+        ) from error
     file = directory / (hashlib.sha256(key.encode('utf-8')).hexdigest() + '.lock')
     safe_write_path(directory.resolve(), file)
-    with file.open('a+b') as stream:
+    try:
+        stream = file.open('a+b')
+    except OSError as error:
+        raise HarnessError(
+            'LOCK_DIR_UNAVAILABLE',
+            f'写锁文件无法打开或无权写入：{file}（{error}）',
+        ) from error
+    with stream:
         if stream.tell() == 0:
             stream.write(b'0')
             stream.flush()

@@ -13,7 +13,7 @@ from uuid import uuid4
 
 import yaml
 
-from .fs_filter import ignore_generated_and_secrets
+from .fs_filter import ignore_generated, ignore_generated_and_secrets
 from .workspace import HarnessError, Workspace, package_fingerprint
 from .hooks import hook_config
 from .adapters import _mode_instructions
@@ -272,7 +272,7 @@ def export_preset(
                 workspace.skills[skill_id].path,
                 skill_root / skill_id,
                 symlinks=False,
-                ignore=ignore_generated_and_secrets,
+                ignore=ignore_generated,
             )
 
         composition_path = temporary / "agent.cordis.yml"

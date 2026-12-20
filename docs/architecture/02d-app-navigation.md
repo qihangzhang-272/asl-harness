@@ -46,7 +46,7 @@ flowchart LR
     MODE --> PAR["工作范式：已有经验与协作关系"]
     PAR --> SKILL["完整 Skill 节点"]
     MODE --> SHARED["通用 Skill：按需使用，不强制连线"]
-    MODE -.选择使用目的地.-> AGENT["Codex / Claude / DeepSeek / WorkBuddy"]
+    MODE -.选择使用目的地.-> AGENT["Codex / Claude / DeepSeek"]
     AGENT --> STATE["实际配置记录：查看 / 更新 / 停用"]
     classDef content fill:#dcfce7,stroke:#16a34a,color:#14532d;
     classDef boundary fill:#dbeafe,stroke:#2563eb,color:#1e3a8a;
@@ -208,9 +208,9 @@ flowchart LR
 
 比较时区分正文变更、增加文件、本地独有文件、纯换行差异与仅 Mode 上游记录更新。CRLF / LF 差异不再触发替换冲突，也不重写本地文件；其他文本显示文件级差异，长差异明确截断，二进制 / 大文件提示本地核对。用于拒绝过期编辑的指纹仍按原始字节计算，不因为比较忽略换行而放松覆盖保护。
 
-**默认安装体验：**Codex / Claude Code 默认选择当前用户范围，自动定位宿主标准目录；项目配置入口直接选择文件夹，自定义用户目录收进高级设置。配置后展示真实结果与运行检查，保留告警和实际位置；只有用户主动选择才打开原生配置会话，不自动执行安装。DeepSeek 优先使用本机非 ASL 的标准基础 Preset，可展开更换；未发现时明确要求选择。新预设写入 `.dsh/.agent-presets/asl-<mode>/`，同名非受管预设不会覆盖。WorkBuddy 只支持项目范围，并显示自己的后续操作。用户级安装不保证隔离宿主其他已有技能。
+**默认安装体验：**Codex / Claude Code 默认选择当前用户范围，自动定位宿主标准目录；项目配置入口直接选择文件夹，自定义用户目录收进高级设置。配置后展示真实结果与运行检查，保留告警和实际位置；只有用户主动选择才打开原生配置会话，不自动执行安装。DeepSeek 优先使用本机非 ASL 的标准基础 Preset，可展开更换；未发现时明确要求选择。新预设写入 `.dsh/.agent-presets/asl-<mode>/`，同名非受管预设不会覆盖。用户级安装不保证隔离宿主其他已有技能。
 
-**当前开发实现的入口：**连接现有技能库或内置示例，显示真实 Mode、完整技能与引用关系；创建、编辑、复制、归档 Mode，编辑 Skill、添加完整 Skill 并加入 Mode。能力类别可新增、改名、删除、重新归类，删除类别不删除技能。保存前显示涉及的模式，过期编辑拒绝覆盖，归档保留完整目录。还可预览并导入 / 导出 ASL 环境包；浏览 DeepSeek 社区插件目录、GitHub 搜索结果；扫描本机技能目录；粘贴 GitHub 链接后读取文件、原文与依赖声明，从卡片直接选择 Mode 添加。配套内容保留提醒，同名默认复用库内版本。选择项目可生成 Codex / Claude / WorkBuddy 文件投影，或基于已有 DeepSeek Preset 导出新 Preset。未检测的连接不显示为零，文件配置不等于会话生效。标准 Skill 不必具有 ASL 专用的“完成标准”标题；仅在导入副本补充来源，不改上游方法正文。复杂仓库的自主拆分、安装和对话式融合尚未实现；开发实现不等于本轮已发布，交付状态只看 View 9。
+**当前开发实现的入口：**连接现有技能库或内置示例，显示真实 Mode、完整技能与引用关系；创建、编辑、复制、归档 Mode，编辑 Skill、添加完整 Skill 并加入 Mode。能力类别可新增、改名、删除、重新归类，删除类别不删除技能。保存前显示涉及的模式，过期编辑拒绝覆盖，归档保留完整目录。还可预览并导入 / 导出 ASL 环境包；浏览 DeepSeek 社区插件目录、GitHub 搜索结果；扫描本机技能目录；粘贴 GitHub 链接后读取文件、原文与依赖声明，从卡片直接选择 Mode 添加。配套内容保留提醒，同名默认复用库内版本。选择项目可生成 Codex / Claude / DeepSeek 文件投影，或基于已有 DeepSeek Preset 导出新 Preset。未检测的连接不显示为零，文件配置不等于会话生效。标准 Skill 不必具有 ASL 专用的“完成标准”标题；仅在导入副本补充来源，不改上游方法正文。复杂仓库的自主拆分、安装和对话式融合尚未实现；开发实现不等于本轮已发布，交付状态只看 View 9。
 
 **归类不是自动匹配。** 产品展示与验收使用真实 Agent Skill Library，不把人工准备的演示分类当成 App 的理解能力。以下机制必须分开：
 
@@ -229,11 +229,9 @@ flowchart LR
 
 安装交互参考 [Vercel Skills](https://github.com/vercel-labs/skills)：先选 Agent，再选项目 / 用户范围；`npx skills add` 的项目范围默认是执行命令的当前目录，App 则用文件选择器明确选择，不要求用户掌握终端。目录识别参考 [CC Switch 的技能同步实现](https://github.com/farion1231/cc-switch/blob/main/src-tauri/src/services/skill.rs)，但不引入另一套技能登记库。原生目录依据 [Codex host roots](https://github.com/openai/codex/blob/main/codex-rs/ext/skills/src/host_roots.rs) 与 [Claude 配置目录](https://code.claude.com/docs/en/claude-directory)；不将“只选 Codex”承诺成共享目录的跨 Agent 强隔离。
 
-**WorkBuddy 项目入口：**选择项目后，完整 Skill 写入该项目的 `.codebuddy/skills/`，Mode 指令写入 `.codebuddy/CODEBUDDY.md`，沿用已有投影校验和受管文件保护。原生目录与 [WorkBuddy 项目文档](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Project) 及本机 5.1.0 CLI 的 SkillsProvider 已核对；不显示用户级安装选项，不接管 `.workbuddy-ai` 的账号或模型。项目记录可以保留，但不能据此声称 WorkBuddy 已执行过任务。
-
 **发现与添加的边界：**本机只扫描已知 Agent 技能目录或用户选择的目录，按真实路径去重；不扫描整块磁盘，不把同名当成同版本。GitHub 读取仓库 / 目录链接，先固定 commit，再只读解包；识别 ASL 仓库时默认只展示正式 `skills/`，不混入归档。每张技能卡片都有“添加到 Mode”，选择目标 Mode 和可选类别，预览影响后保存；“查看解析”只是辅助入口。脚本、终端命令、安装声明和共享依赖只触发配套内容提醒，不再隐藏添加按钮；只导入所选 Skill 目录，不自动复制目录外依赖、拆分仓库或运行安装脚本，既有路径、链接和结构校验仍保留。添加不等于可运行；连接 Agent 后仍需重新应用模式和检查运行环境。库中有同名 Skill 时默认复用库内版本，不覆盖已有修改；用户可以显式选择本次发现的版本替换，预览所有受影响 Mode。卡片显示库内版本所在的 Mode，点击名称进入管理；这不是两份内容相同的证明。解析是静态线索，不是完整语义理解、独立性证明或运行验收；当前不做对话导入 Agent。下载暂存不成为技能真源，不进入分享包；来源保留具体 commit 与许可记录。
 
-**安装与运行检查分开。** App 核心直接把 Mode 配置到所选 Agent，无需另选 AI 代为安装。配置后的运行检查读取 `SKILL.md` 与 `SOURCE.md` 中的运行要求、工具路径与 MCP 名称，原文入口定位到对应库内文件；用户重新检查时可请求 Agent Reach 的渠道 doctor。检查异常显示错误并可重试，不把“存在”当作“可用”。Hook 分别报告项目／DeepSeek Preset 的覆盖、命令是否找到与尚未实测；用户默认模式和 WorkBuddy 不冒充已接入项目 Hook。需要 AI 处理时，只提供目标 Agent 自己的入口，不借另一个宿主代配。Windows Codex / Claude 的原生启动入口已有；DeepSeek / WorkBuddy 当前仅能复制材料给相同目标，直接启动尚未接通，不能写成已支持。继承宿主的模型、账号与权限，不迁移秘密、升级宿主或接管登录。会话结束仍须检查实际结果。
+**安装与运行检查分开。** App 核心直接把 Mode 配置到所选 Agent，无需另选 AI 代为安装。配置后的运行检查读取 `SKILL.md` 与 `SOURCE.md` 中的运行要求、工具路径与 MCP 名称，原文入口定位到对应库内文件；用户重新检查时可请求 Agent Reach 的渠道 doctor。检查异常显示错误并可重试，不把“存在”当作“可用”。Hook 分别报告项目／DeepSeek Preset 的覆盖、命令是否找到与尚未实测；用户默认模式不冒充已接入项目 Hook。需要 AI 处理时，只提供目标 Agent 自己的入口，不借另一个宿主代配。Windows Codex / Claude 的原生启动入口已有；DeepSeek 当前仅能复制材料给相同目标，直接启动尚未接通，不能写成已支持。继承宿主的模型、账号与权限，不迁移秘密、升级宿主或接管登录。会话结束仍须检查实际结果。
 
 ```mermaid
 flowchart LR
@@ -241,7 +239,7 @@ flowchart LR
     IPC --> CORE["既有 Python 核心<br/>开发版命令 / Windows 内置可执行文件"]
     CORE --> ENV["本地 Environment<br/>唯一内容真源"]
     CORE --> PACK["Mode 目录 / ZIP 快照"]
-    CORE --> HOST["Codex / Claude 项目及用户级文件<br/>WorkBuddy 项目文件 / DeepSeek Preset"]
+    CORE --> HOST["Codex / Claude 项目及用户级文件<br/>DeepSeek 项目文件及 Preset"]
     CORE --> RESULT["真实 JSON 结果与文件级差异"]
     ENV --> FIELDS["可选地图字段 + 完整技能文件<br/>同一核心校验 → 固定 UI 投影<br/>不要求用户先配置地图"]
     FIELDS --> UI

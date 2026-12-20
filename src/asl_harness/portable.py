@@ -19,9 +19,25 @@ from contextlib import contextmanager
 from dataclasses import replace as replace_record
 from pathlib import Path, PurePosixPath
 
+import yaml
+
 from .dependencies import describe_dependencies
+from .map_schema import architecture_flow_key, scaffold_v04_architecture
 from .sync import _git_status, _replace_package, _rollback_paths, environment_write_lock, _environment_fingerprints, _require_unchanged
-from .workspace import GENERATED_DIRECTORIES, LIFECYCLE_AREAS, HarnessError, Workspace, package_fingerprint, safe_write_path, _package_paths
+from .workspace import (
+    GENERATED_DIRECTORIES,
+    LIFECYCLE_AREAS,
+    MODE_API_VERSION,
+    SAFE_ID,
+    HarnessError,
+    Workspace,
+    _read_skill,
+    _safe_id,
+    load_yaml,
+    package_fingerprint,
+    safe_write_path,
+    _package_paths,
+)
 
 NAMESPACE = "io.github.qihangzhang-272.asl"
 SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
@@ -247,6 +263,95 @@ def export_pack(source: str | Path, mode_id: str, output: str | Path, *, include
     return result
 
 
+def _upgrade_legacy_v03_mode_in_temp(root: Path, mode_id: str) -> dict | None:
+    """Upgrade a temporary unpacked v0.3 Mode snapshot to a valid v0.4 scaffold without mutating source."""
+    mode_yaml = root / 'modes' / mode_id / 'mode.yaml'
+    if not mode_yaml.is_file():
+        return None
+    authored = load_yaml(mode_yaml)
+    if authored.get('apiVersion') != 'asl-wep/v0.3.0':
+        return None
+    metadata = authored.get('metadata')
+    spec = authored.get('spec')
+    skills_list = spec.get('skills') if isinstance(spec, dict) else None
+    if (
+        set(authored) != {'apiVersion', 'kind', 'metadata', 'spec'}
+        or authored.get('kind') != 'ModeProjection'
+        or not isinstance(metadata, dict)
+        or set(metadata) != {'id'}
+        or metadata.get('id') != mode_id
+        or not isinstance(spec, dict)
+        or not {'skills'} <= set(spec) <= {'skills', 'capabilities', 'architecture'}
+        or not isinstance(skills_list, list)
+        or not skills_list
+        or any(not isinstance(item, str) or not SAFE_ID.fullmatch(item) for item in skills_list)
+        or len(skills_list) != len(set(skills_list))
+    ):
+        return None
+    skills_root = root / 'skills'
+    if not skills_root.is_dir():
+        return None
+    loaded_skills = {}
+    for package in sorted(skills_root.iterdir(), key=lambda item: item.name):
+        if package.is_dir():
+            sid = _safe_id(package.name, 'Skill directory name')
+            loaded_skills[sid] = _read_skill(package, sid, root)
+    ordered_closure: list[str] = []
+    seen: set[str] = set()
+
+    def visit(skill_id: str) -> None:
+        if skill_id in seen or skill_id not in loaded_skills:
+            return
+        seen.add(skill_id)
+        ordered_closure.append(skill_id)
+        for req in loaded_skills[skill_id].requires:
+            visit(req)
+
+    for skill_id in skills_list:
+        visit(skill_id)
+    if not all(skill_id in loaded_skills for skill_id in skills_list):
+        return None
+
+    existing_arch = spec.get('architecture')
+    if architecture_flow_key(existing_arch) is not None:
+        upgraded_arch = existing_arch
+        strategy = 'bump-api-version'
+    else:
+        try:
+            upgraded_arch, strategy = scaffold_v04_architecture(
+                ordered_closure, legacy_architecture=existing_arch
+            )
+        except ValueError as error:
+            raise HarnessError('MODE_INVALID', f'无法迁移旧版 v0.3 Mode 包：{error}') from error
+
+    upgraded_spec = {'skills': list(skills_list)}
+    if 'capabilities' in spec and spec['capabilities'] is not None:
+        upgraded_spec['capabilities'] = spec['capabilities']
+    upgraded_spec['architecture'] = upgraded_arch
+    upgraded_doc = {
+        'apiVersion': MODE_API_VERSION,
+        'kind': 'ModeProjection',
+        'metadata': {'id': mode_id},
+        'spec': upgraded_spec,
+    }
+    mode_yaml.write_text(
+        yaml.safe_dump(upgraded_doc, allow_unicode=True, sort_keys=False),
+        encoding='utf-8',
+        newline='\n',
+    )
+    return {
+        'upgraded': True,
+        'fromVersion': 'asl-wep/v0.3.0',
+        'toVersion': MODE_API_VERSION,
+        'strategy': strategy,
+        'architecture': upgraded_arch,
+        'message': (
+            '检测到旧版 asl-wep/v0.3.0 Mode 包（不含 v0.4 architecture），已在临时预览/导入副本中自动生成兼容的 v0.4 架构脚手架；'
+            '原始导入包保持只读未改动，导入后可继续整理具名 Workflow。'
+        ),
+    }
+
+
 @contextmanager
 def _opened_pack(source: str | Path):
     files = _read_package(Path(source).resolve())
@@ -298,12 +403,15 @@ def _opened_pack(source: str | Path):
                 (root / name.removeprefix(f'{NAMESPACE}/')).chmod(0o755)
         for area in LIFECYCLE_AREAS:
             (root / area).mkdir()
+        migration = _upgrade_legacy_v03_mode_in_temp(root, mode_id)
         workspace = Workspace.open(root)
         if set(workspace.skills) != set(workspace.mode_skill_ids(mode_id)):
             _fail("package contains Skills outside the selected Mode closure")
         yield workspace, {"operation": "mode.inspect", "mode": mode_id, "skills": sorted(workspace.skills),
                           "files": sorted(files), "contentDigest": _content_digest(files),
-                          "includedProfile": f"{NAMESPACE}/PROFILE.md" in files, **report}
+                          "includedProfile": f"{NAMESPACE}/PROFILE.md" in files,
+                          **({"migration": migration} if migration is not None else {}),
+                          **report}
 
 
 def inspect_pack(source: str | Path) -> dict:
@@ -412,6 +520,7 @@ def _import_pack(source: str | Path, target: str | Path, *, check: bool = False,
                                                'text': data.decode('utf-8')}
                                               for name, data in source_records.items()])
         result['diagrams']['rendered'] += source_diagrams['rendered']
+        result['diagrams']['validated'] = result['diagrams'].get('validated', 0) + source_diagrams.get('validated', 0)
         if existing and not conflicts:
             replace_record(existing, skills={**existing.skills, **incoming.skills},
                            modes={**existing.modes, **incoming.modes})._validate_graph()

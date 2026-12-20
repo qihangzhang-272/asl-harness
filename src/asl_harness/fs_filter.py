@@ -45,7 +45,12 @@ def ignore_generated(_directory: str, names: list[str]) -> set[str]:
 
 
 def ignore_generated_and_secrets(_directory: str, names: list[str]) -> set[str]:
-    """Ignore filter for copying host-owned runtime bases (e.g. DeepSeek base presets)."""
+    """Ignore filter for copying host-owned runtime bases (e.g. DeepSeek base presets).
+
+    Reuses is_secret_filename so case-insensitive .env variants and secret key/cert
+    extensions are excluded consistently while authored Skill validation still raises
+    SECRET_FILE_PRESENT.
+    """
     return {
         name
         for name in names
@@ -53,6 +58,5 @@ def ignore_generated_and_secrets(_directory: str, names: list[str]) -> set[str]:
         or name in VCS_DIRECTORIES
         or name in GENERATED_FILES
         or name.endswith(GENERATED_FILE_SUFFIXES)
-        or name == ".env"
-        or (name.startswith(".env.") and name != ".env.example")
+        or is_secret_filename(name)
     }

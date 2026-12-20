@@ -34,7 +34,12 @@ DSH 原生插件。以现有 ASL Environment 为来源，Mode 进入 Mermaid 工
 
 此包依赖现有 ASL 核心和 Environment，不包含第二份内容库或 Agent 引擎。
 
+> **受支持的源码构建入口**：请始终在**完整 `asl-harness` 仓库工作区**中执行构建与打包（客户端入口 `client/index.jsx` 直接依赖仓库根目录的共享画板包 `packages/asl-canvas` 与 `desktop/node_modules` 构建依赖；仅单独导出 `plugins/dsh-asl-workspace` 子目录不是受支持的源码构建方式）。`npm pack` 已接入 `prepack` 强门禁（`verify-pack.mjs`），若缺少或产出空的 `dist/client.js` 会直接中止打包。
+
 ```powershell
+# 先在完整 asl-harness 仓库根目录安装前端依赖（如尚未安装）
+npm ci --prefix desktop
+cd plugins/dsh-asl-workspace
 npm run build
 npm pack
 dsh plugin --profile desktop add <本地 tgz 路径>
