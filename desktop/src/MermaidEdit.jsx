@@ -14,7 +14,7 @@ export default function MermaidEdit({source='',onChange,onCreate,onUndo,onRedo,n
   const [target,setTarget]=useState(null),[from,setFrom]=useState(''),[query,setQuery]=useState('');
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [selection,setSelection]=useState([]),canvas=useRef(null),pasteCount=useRef({text:'',count:0});
-  useEffect(()=>{onSelection?.(selection);},[selection,onSelection]);
+  function selectItems(items,restored){setSelection(items);onSelection?.(items,restored); }
   const boundNodes=useMemo(()=>{
     const mapped=new Map(nodes.map(node=>[node.alias,node]));
     for(const [,alias,json] of source.matchAll(/^\s*%% asl-bind ([\w-]+) (\[[^\r\n]*\])/gm)){
@@ -121,7 +121,7 @@ export default function MermaidEdit({source='',onChange,onCreate,onUndo,onRedo,n
   }}>
     {busy&&<span className="mermaid-save-status" role="status">正在保存…</span>}
     {from&&<div className="mermaid-connect-status">选择目标节点<button aria-label="取消连接" onClick={()=>setFrom('')}><X size={14}/></button></div>}
-    {empty?<div className="mermaid-viewport" aria-label="空白画板"/>:<MermaidView source={source} nodes={boundNodes} onNode={onNode} items={items} structure={structure} onElement={select} compact={compact} selectedId={selectedId} onExpand={onExpand} expanded={expanded} disabled={busy} apiRef={canvas} onSelection={setSelection} onAction={action} actions={<><button aria-label="撤销画板修改" title="撤销（Ctrl/⌘+Z）" disabled={busy||!onUndo} onClick={()=>action('undo')}><Undo2 size={15}/></button><button aria-label="重做画板修改" title="重做（Ctrl/⌘+Shift+Z）" disabled={busy||!onRedo} onClick={()=>action('redo')}><Redo2 size={15}/></button></>} onConnect={(from,to,geometry)=>change({kind:'connect',from,to,...geometry})}/>}
+    {empty?<div className="mermaid-viewport" aria-label="空白画板"/>:<MermaidView source={source} nodes={boundNodes} onNode={onNode} items={items} structure={structure} onElement={select} compact={compact} selectedId={selectedId} onExpand={onExpand} expanded={expanded} disabled={busy} apiRef={canvas} onSelection={selectItems} onAction={action} actions={<><button aria-label="撤销画板修改" title="撤销（Ctrl/⌘+Z）" disabled={busy||!onUndo} onClick={()=>action('undo')}><Undo2 size={15}/></button><button aria-label="重做画板修改" title="重做（Ctrl/⌘+Shift+Z）" disabled={busy||!onRedo} onClick={()=>action('redo')}><Redo2 size={15}/></button></>} onConnect={(from,to,geometry)=>change({kind:'connect',from,to,...geometry})}/>}
     {target&&createPortal(<div ref={menu} className="canvas-menu" role="menu" aria-label="画板菜单" onKeyDown={event=>{
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setTarget(null);canvas.current?.focus();return;}
       if(event.target.matches('input'))return;

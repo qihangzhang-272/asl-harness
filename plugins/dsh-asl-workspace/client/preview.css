@@ -10,11 +10,11 @@
     }
 
     /* 2. 基础文字与焦点规范 */
-    :is(.asl-ws, .asl-preview-host) :is(.asl-skill-preview, .asl-run-peek, .asl-file-menu) button {
+    :is(.asl-ws, .asl-preview-host) :is(.asl-skill-preview, .asl-file-menu) button {
       font-family: inherit;
     }
 
-    :is(.asl-ws, .asl-preview-host) :is(.asl-skill-preview, .asl-run-peek, .asl-file-menu) button:focus-visible {
+    :is(.asl-ws, .asl-preview-host) :is(.asl-skill-preview, .asl-file-menu) button:focus-visible {
       outline: 2px solid var(--brand);
       outline-offset: -1px;
     }
@@ -398,149 +398,6 @@
       color: var(--brand);
     }
 
-    /* 9. 真实会话运行进展悬浮卡片 (.asl-run-peek) */
-    :is(.asl-ws, .asl-preview-host) .asl-run-peek {
-      position: absolute;
-      bottom: 90px;
-      left: 16px;
-      width: 320px;
-      max-width: calc(100% - 32px);
-      z-index: 35;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      box-shadow: 0 6px 18px rgba(60, 64, 67, 0.12);
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      transition: box-shadow 0.2s ease;
-    }
-
-    :is(.asl-ws, .asl-preview-host) button.asl-run-state {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      height: 36px;
-      padding: 0 12px;
-      background: var(--surface);
-      border: none;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--ink);
-      text-align: left;
-      transition: background 0.15s ease;
-    }
-
-    :is(.asl-ws, .asl-preview-host) button.asl-run-state:hover {
-      background: var(--surface-muted);
-    }
-
-    :is(.asl-ws, .asl-preview-host) .status-label-group {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    /* 8px 纯色圆形状态指示灯 */
-    :is(.asl-ws, .asl-preview-host) .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      background-color: var(--muted);
-    }
-
-    :is(.asl-ws, .asl-preview-host) .asl-run-state[data-status="running"] .status-dot {
-      background-color: var(--brand);
-    }
-
-    :is(.asl-ws, .asl-preview-host) .asl-run-state[data-status="idle"] .status-dot {
-      background-color: #1e8e3e;
-    }
-
-    :is(.asl-ws, .asl-preview-host) .asl-run-state[data-status="waiting"] .status-dot {
-      background-color: #f9ab00;
-    }
-
-    :is(.asl-ws, .asl-preview-host) .asl-run-state[data-status="failed"] .status-dot {
-      background-color: #d93025;
-    }
-
-    :is(.asl-ws, .asl-preview-host) .asl-run-state[data-status="unknown"] .status-dot {
-      background-color: var(--muted);
-    }
-
-    :is(.asl-ws, .asl-preview-host) .asl-run-details {
-      display: none;
-      max-height: min(50vh, 420px);
-      overflow-y: auto;
-      padding: 10px 12px;
-      border-top: 1px solid var(--line-soft);
-      background: var(--surface);
-      font-size: 13px;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    :is(.asl-ws, .asl-preview-host) .asl-run-peek.is-open .asl-run-details {
-      display: flex;
-    }
-
-    :is(.asl-ws, .asl-preview-host) .asl-run-tools {
-      margin: 0;
-      padding-left: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      color: var(--ink);
-    }
-
-    :is(.asl-ws, .asl-preview-host) .asl-run-tools li {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 12.5px;
-    }
-
-    :is(.asl-ws, .asl-preview-host) .asl-run-artifacts {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    :is(.asl-ws, .asl-preview-host) button.asl-run-artifact {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      width: 100%;
-      padding: 6px 8px;
-      border-radius: 6px;
-      background: var(--surface-muted);
-      border: 1px solid transparent;
-      color: var(--ink);
-      font-family: "SF Mono", "Cascadia Code", Consolas, monospace !important;
-      font-size: 12px;
-      cursor: pointer;
-      text-align: left;
-      transition: all 0.15s ease;
-    }
-
-    :is(.asl-ws, .asl-preview-host) button.asl-run-artifact:hover {
-      background: var(--brand-soft);
-      color: var(--brand);
-      border-color: rgba(26, 115, 232, 0.25);
-    }
-
-    :is(.asl-ws, .asl-preview-host) button.asl-run-artifact .artifact-title {
-      flex: 1;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
     /* 10. 空态与异常态 (.asl-preview-empty / .asl-preview-error) */
     :is(.asl-ws, .asl-preview-host) .asl-preview-empty,
     :is(.asl-ws, .asl-preview-host) .asl-preview-error {
@@ -565,25 +422,9 @@
       flex: none;
     }
 
-    /* 11. 响应式布局约束（小于 800px 时抽屉悬浮覆盖靠右，保证画板节点依然挂载） */
-    @media (max-width: 800px) {
-      :is(.asl-ws, .asl-preview-host) .asl-skill-preview:not([data-expanded="true"]):not([data-collapsed="true"]) {
-        position: absolute !important;
-        right: 0 !important;
-        top: 0 !important;
-        bottom: 0 !important;
-        width: 95% !important;
-        max-width: 650px !important;
-        box-shadow: -8px 0 24px rgba(60, 64, 67, 0.18);
-      }
-      :is(.asl-ws, .asl-preview-host) .asl-preview-tree {
-        width: 150px;
-      }
-    }
-
     /* 12. 无障碍动效偏好 */
     @media (prefers-reduced-motion: reduce) {
-      :is(.asl-ws, .asl-preview-host) :is(.asl-skill-preview, .asl-run-peek, button) {
+      :is(.asl-ws, .asl-preview-host) :is(.asl-skill-preview, button) {
         transition: none !important;
       }
     }
@@ -657,3 +498,29 @@
     box-shadow: 0 1px 2px rgba(60, 64, 67, 0.12);
     font-weight: 600;
   }
+
+.asl-ws .asl-skill-preview[data-overlay="false"] { max-width:100%; transition-property:transform; }
+.asl-ws .asl-skill-preview[data-overlay="true"]:not([data-collapsed="true"]) {
+  position:absolute; inset:0; width:100% !important; max-width:none;
+}
+.asl-ws .asl-preview-tree { position:relative; flex:none; }
+.asl-ws .asl-preview-body { position:relative; }
+.asl-ws .asl-skill-preview[data-compact="true"] .asl-preview-tree {
+  position:absolute; inset:0 auto 0 0; z-index:2; width:min(80%,230px) !important;
+}
+.asl-ws .asl-preview-document, .asl-ws .asl-document { overflow-wrap:anywhere; }
+.asl-ws :is(.asl-preview-document,.asl-document) :is(.markdown-content,.markdown-metadata,.asl-preview-code,textarea) { zoom:var(--asl-reading-scale,1); }
+.asl-ws .asl-preview-document .asl-markdown { overflow:visible; }
+.asl-ws .markdown-content :is(table,pre) { display:block; max-width:100%; overflow-x:auto; }
+.asl-ws .asl-preview-edit-bar, .asl-ws .asl-document>header>div { flex-wrap:wrap; }
+.asl-ws .asl-reading-zoom,.asl-ws .asl-run-results { display:flex; align-items:center; }
+.asl-ws .asl-run-results { min-width:0; overflow-x:auto; }
+.asl-ws .asl-run-results:empty { display:none; }
+.asl-ws .asl-run-results button { margin-left:0; white-space:nowrap; }
+.asl-ws .asl-reading-zoom button { flex:none; }
+.asl-ws .asl-composer-label>button { flex:none; }
+@container (max-width:650px) {
+  .asl-ws .asl-composer-label>span:not(.asl-deepseek-dot) { display:none; }
+  .asl-ws .asl-detail { position:relative; }
+  .asl-ws .asl-file-sidebar:not(.collapsed) { position:absolute; inset:0 auto 0 0; z-index:4; }
+}

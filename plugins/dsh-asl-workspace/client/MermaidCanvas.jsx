@@ -18,7 +18,7 @@ export default function MermaidCanvas({mode,skills,api,refreshKey,onSkill,onPrev
   const saving=useRef(false),sourceDirty=useRef(false),frameStart=useRef(null);
   const diagrams=useMemo(()=>diagramsFor(document,mode,skills),[document,mode,skills]),drawing=diagrams[index];
   const bindings=useMemo(()=>bindingsFor(drawing?.source||'',skills),[drawing?.source,skills]);
-  const previewSelection=useCallback(value=>{setSelection(value);if(value.length===1&&value[0].kind==='node'){const ids=bindings.get(value[0].id)||[];if(ids.length)onPreview(ids);}},[bindings,onPreview]);
+  const previewSelection=useCallback((value,restored)=>{setSelection(value);if(!restored&&value.length===1&&value[0].kind==='node'){const ids=bindings.get(value[0].id)||[];if(ids.length)onPreview(ids);}},[bindings,onPreview]);
   const candidates=useMemo(()=>skillNodes(skills,mode.architecture?.nodes),[skills,mode.architecture?.nodes]);
   const nodes=[...bindings].map(([alias,ids])=>({alias,data:{skills:ids,title:candidates.find(n=>n.data.skill.id===ids[0])?.data.title||ids[0],skill:{id:alias}}}));
   const dirty=!!file&&document!==file.document;

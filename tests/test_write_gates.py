@@ -443,3 +443,37 @@ def test_candidate_identity_is_captured_before_complete_validation(tmp_path, mon
             sync_environment(source_root, root, 'visual')
     assert failure.value.code == 'ADOPTION_STALE'
     assert _contents(root) == before
+
+
+def test_lock_directory_prefers_env_override_and_user_cache_over_tempdir(tmp_path, monkeypatch):
+    override = tmp_path / 'custom-locks'
+    monkeypatch.setenv('ASL_HARNESS_LOCK_DIR', str(override))
+    assert sync._lock_directory() == override.resolve()
+
+    monkeypatch.delenv('ASL_HARNESS_LOCK_DIR', raising=False)
+    fake_temp = tmp_path / 'repo-temp'
+    monkeypatch.setenv('TMP', str(fake_temp))
+    monkeypatch.setenv('TEMP', str(fake_temp))
+    monkeypatch.setattr(sync.tempfile, 'gettempdir', lambda: str(fake_temp))
+
+    if os.name == 'nt':
+        local_app = tmp_path / 'local-app-data'
+        monkeypatch.setenv('LOCALAPPDATA', str(local_app))
+        resolved = sync._lock_directory()
+        assert resolved == (local_app / 'asl-harness' / 'locks').resolve()
+        assert fake_temp not in resolved.parents and resolved != fake_temp
+        monkeypatch.delenv('LOCALAPPDATA', raising=False)
+        assert sync._lock_directory() == (fake_temp / 'asl-harness-locks').resolve()
+    else:
+        xdg = tmp_path / 'xdg-cache'
+        monkeypatch.setenv('XDG_CACHE_HOME', str(xdg))
+        resolved = sync._lock_directory()
+        assert resolved == (xdg / 'asl-harness' / 'locks').resolve()
+        assert fake_temp not in resolved.parents and resolved != fake_temp
+
+    root = _environment(tmp_path / 'env')
+    monkeypatch.setenv('ASL_HARNESS_LOCK_DIR', str(override))
+    with sync.environment_write_lock(root):
+        lock_files = list(override.glob('*.lock'))
+        assert len(lock_files) == 1
+    assert not (fake_temp / 'asl-harness-locks').exists()

@@ -28,14 +28,18 @@ export default memo(function MermaidView({source,onNode,nodes=[],onError,items,s
   const [pan,setPan]=useState({x:0,y:0}),panRef=useRef(pan),anchor=useRef(null);
   const [tool,setTool]=useState('select'),[help,setHelp]=useState(false);
   function moveCamera(next){panRef.current=next;setPan(next);}
+  function fitDiagram(){
+    anchor.current=null;camera.current=null;setRenderedSource('');setFrame(n=>n+1);setScale('fit');
+    moveCamera({x:0,y:0});box.current?.scrollTo({left:0,top:0});
+  }
   function zoomTo(action,event){
-    if(action==='fit'){camera.current=null;setRenderedSource('');setFrame(n=>n+1);setScale('fit');moveCamera({x:0,y:0});return;}
+    if(action==='fit'){fitDiagram();return;}
     const rect=box.current?.querySelector('.mermaid-drawing')?.getBoundingClientRect(),viewport=box.current?.getBoundingClientRect();
     const next=action==='actual'?1:Math.max(.15,Math.min(3,zoom*(action==='zoom-in'?1.2:1/1.2)));
-    if(rect&&viewport){const x=event?.clientX??viewport.x+viewport.width/2,y=event?.clientY??viewport.y+viewport.height/2;anchor.current={x,y,rx:(x-rect.x)/zoom,ry:(y-rect.y)/zoom};}
+    if(rect&&viewport){const x=event?.clientX??viewport.x+viewport.width/2,y=event?.clientY??viewport.y+viewport.height/2;anchor.current={x,y,reveal:action==='actual',rx:(x-rect.x)/zoom,ry:(y-rect.y)/zoom};}
     setScale(next);
   }
-  useLayoutEffect(()=>{const point=anchor.current,rect=box.current?.querySelector('.mermaid-drawing')?.getBoundingClientRect();if(point&&rect){anchor.current=null;moveCamera({x:panRef.current.x+point.x-rect.x-point.rx*zoom,y:panRef.current.y+point.y-rect.y-point.ry*zoom});}controls.current?.paint();},[zoom,pan]);
+  useLayoutEffect(()=>{const point=anchor.current,rect=box.current?.querySelector('.mermaid-drawing')?.getBoundingClientRect();if(point&&rect){anchor.current=null;moveCamera({x:panRef.current.x+point.x-rect.x-point.rx*zoom,y:panRef.current.y+point.y-rect.y-point.ry*zoom});if(point.reveal)requestAnimationFrame(()=>controls.current?.revealSelection());}controls.current?.paint();},[zoom,pan]);
   const callbacks=useRef({});callbacks.current={onNode,onElement,onConnect,nodes,onSelection,onAction,zoomTo};
   const bindingKey=JSON.stringify([nodes.map(n=>[n.alias,n.data.title,n.data.skill?.id]),!!onElement,!!onConnect]);
   useEffect(()=>{const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setVisible(true);observer.disconnect();}},{rootMargin:'160px'});observer.observe(section.current);return()=>observer.disconnect();},[]);
@@ -152,7 +156,7 @@ export default memo(function MermaidView({source,onNode,nodes=[],onError,items,s
       navigation=attachCanvasControls(box.current,entries,canvas,selectionState.current,{
         edges:items?.edges||[],
         pan:moveCamera,getPan:()=>panRef.current,onTool:setTool,zoom:(...args)=>callbacks.current.zoomTo(...args),
-        onSelection:value=>callbacks.current.onSelection?.(value),
+        onSelection:(value,restored)=>callbacks.current.onSelection?.(value,restored),
         canOpen:item=>item&&callbacks.current.nodes.some(n=>n.alias===item.id),
         onAction:(action,selection,event)=>{if(action==='help')setHelp(v=>!v);else callbacks.current.onAction?.(action,selection,event);},
         commit:change=>onElement(change,'commit'),

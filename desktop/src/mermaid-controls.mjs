@@ -35,7 +35,7 @@ export function attachCanvasControls(viewport,entries,canvas,state,options){
     if(!open.hidden){const rect=entry.element.getBoundingClientRect(),box=viewport.getBoundingClientRect();open.style.left=`${Math.max(8,Math.min(box.width-120,rect.right-box.left-110))}px`;open.style.top=`${Math.max(8,Math.min(box.height-36,rect.top-box.top-34))}px`;}
     viewport.dataset.tool=space?'hand':state.tool;
   }
-  function select(keys){state.keys=[...new Set(keys)].filter(key=>byKey.has(key));paint();options.onSelection(selection());}
+  function select(keys,restored=false){state.keys=[...new Set(keys)].filter(key=>byKey.has(key));paint();options.onSelection(selection(),restored);}
   function choose(item,event={}){
     const key=selectionKey(item);
     select(event.shiftKey?(state.keys.includes(key)?state.keys.filter(k=>k!==key):[...state.keys,key]):[key]);
@@ -98,7 +98,7 @@ export function attachCanvasControls(viewport,entries,canvas,state,options){
     event.preventDefault();event.stopPropagation();options.onAction(event.type,selection(),event);
   }
   for(const {element,item} of entries)element.dataset.selectKey=selectionKey(item);
-  select(state.pendingIds?state.pendingIds.map(id=>'node:'+id):state.keys);delete state.pendingIds;
+  select(state.pendingIds?state.pendingIds.map(id=>'node:'+id):state.keys,!state.pendingIds);delete state.pendingIds;
   viewport.addEventListener('pointerdown',down,true);viewport.addEventListener('click',click,true);viewport.addEventListener('dblclick',click,true);viewport.addEventListener('wheel',wheel,{passive:false});
   section.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',blur);
   for(const type of ['copy','cut','paste'])section.addEventListener(type,clipboard);

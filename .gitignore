@@ -1,12 +1,24 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.pytest-run/
+.pytest-tmp/
 .venv/
 build/
 dist/
 *.egg-info/
+asl-harness-locks/
+debug.log
+mkprobe/
+ptmp/
+ptmp2/
+basetmp/
+bt-*/
+NVIDIA Corporation/
 desktop/node_modules/
 desktop/out/
+plugins/*/node_modules/
+packages/*/node_modules/
 .env
 .env.*
 !.env.example

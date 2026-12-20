@@ -27,6 +27,27 @@ from .workspace import (
 _held_locks = threading.local()
 
 
+def _lock_directory() -> Path:
+    override = os.environ.get('ASL_HARNESS_LOCK_DIR', '').strip()
+    if override:
+        return Path(override).expanduser().resolve()
+    if os.name == 'nt':
+        local_app_data = os.environ.get('LOCALAPPDATA', '').strip()
+        if local_app_data:
+            return Path(local_app_data).expanduser().resolve() / 'asl-harness' / 'locks'
+    else:
+        xdg_cache = os.environ.get('XDG_CACHE_HOME', '').strip()
+        if xdg_cache:
+            return Path(xdg_cache).expanduser().resolve() / 'asl-harness' / 'locks'
+        try:
+            home = Path.home()
+            if str(home):
+                return home.resolve() / '.cache' / 'asl-harness' / 'locks'
+        except RuntimeError:
+            pass
+    return Path(tempfile.gettempdir()).resolve() / 'asl-harness-locks'
+
+
 @contextmanager
 def environment_write_lock(root: str | Path):
     """Cooperating CLI writers only; not a filesystem sandbox or crash journal."""
@@ -36,8 +57,8 @@ def environment_write_lock(root: str | Path):
         yield
         return
     # ponytail: one nonblocking Environment lock includes rendering; stage outside it only if write contention warrants it.
-    directory = Path(tempfile.gettempdir()).resolve() / 'asl-harness-locks'
-    directory.mkdir(exist_ok=True)
+    directory = _lock_directory()
+    directory.mkdir(parents=True, exist_ok=True)
     file = directory / (hashlib.sha256(key.encode('utf-8')).hexdigest() + '.lock')
     safe_write_path(directory.resolve(), file)
     with file.open('a+b') as stream:

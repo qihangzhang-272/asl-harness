@@ -1,0 +1,98 @@
+/* Google Stitch screen b10ce6b6fbb34f1ab7be0c718c84f385 */
+:is(.asl-ws, .asl-preview-host) .mermaid-view svg {
+    shape-rendering: geometricPrecision;
+    text-rendering: geometricPrecision;
+  }
+
+  :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node {
+    cursor: pointer;
+    outline: none;
+  }
+
+  :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node > :is(rect.basic, polygon, ellipse, circle:not(.mermaid-port), path.label-container) {
+    fill: var(--surface, #ffffff) !important;
+    stroke: var(--line, #dadce0) !important;
+    stroke-width: 1.5px !important;
+    rx: 8px !important;
+    ry: 8px !important;
+    filter: none !important;
+    transition: stroke 0.15s ease, stroke-width 0.15s ease, fill 0.15s ease, opacity 0.15s ease;
+  }
+
+  :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node text,
+  :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node tspan {
+    user-select: none;
+  }
+
+  :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node:hover > :is(rect.basic, polygon, ellipse, circle:not(.mermaid-port), path.label-container) {
+    stroke: var(--ink-soft, #5f6368) !important;
+    stroke-width: 2px !important;
+    filter: none !important;
+  }
+
+  :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node.is-selected > :is(rect.basic, polygon, ellipse, circle:not(.mermaid-port), path.label-container) {
+    fill: var(--surface, #ffffff) !important;
+    stroke: var(--brand, #1a73e8) !important;
+    stroke-width: 2.5px !important;
+    outline: 2px solid rgba(26, 115, 232, 0.28) !important;
+    outline-offset: 2px !important;
+    filter: none !important;
+  }
+  :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node.is-selected text:not(.node-subtext) {
+    font-weight: 600 !important;
+  }
+
+  :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node.is-related > :is(rect.basic, polygon, ellipse, circle:not(.mermaid-port), path.label-container) {
+    stroke: var(--brand, #1a73e8) !important;
+    stroke-width: 1.5px !important;
+    stroke-dasharray: 4 2;
+    filter: none !important;
+  }
+
+  :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node.is-moving > :is(rect.basic, polygon, ellipse, circle:not(.mermaid-port), path.label-container) {
+    stroke: var(--brand-deep, #0b57d0) !important;
+    stroke-width: 2px !important;
+    filter: none !important;
+  }
+
+  :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node:focus-visible,
+  :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node:focus {
+    outline: 2px solid var(--brand, #1a73e8) !important;
+    outline-offset: 3px !important;
+    border-radius: 8px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node,
+    :is(.asl-ws, .asl-preview-host) .mermaid-view svg g.node * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+
+  /* Google Stitch legibility update 5c6cdaaf076b4f7cbd543102cc2025fc */
+    .asl-ws .mermaid-view svg g.edgeLabels rect.background {
+      fill: var(--edge-label-bg, #ffffff) !important;
+      fill-opacity: 1 !important;
+      opacity: 1 !important;
+      stroke: var(--line, #dadce0) !important;
+      stroke-width: 1px !important;
+      rx: 4px !important;
+      ry: 4px !important;
+      paint-order: fill stroke !important;
+      filter: none !important;
+    }
+
+    .asl-ws .mermaid-view svg g.edgeLabels text,
+    .asl-ws .mermaid-view svg g.edgeLabels tspan {
+      fill: var(--ink, #202124) !important;
+      font-weight: 500 !important;
+      opacity: 1 !important;
+    }
+    .asl-ws .mermaid-view svg g.node.is-muted {
+      opacity: 0.55 !important;
+    }
+    .asl-ws .mermaid-view svg g.node.is-muted > :is(rect.basic, polygon, ellipse, circle, path.label-container, text, tspan) {
+      opacity: 1 !important;
+    }
+
