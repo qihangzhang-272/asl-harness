@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import MermaidEdit from './MermaidEdit.jsx';
+import MermaidEdit from '../../packages/asl-canvas/src/MermaidEdit.jsx';
 import {diagramExamples} from './diagram-examples.mjs';
 
 export default function DiagramExamples() {

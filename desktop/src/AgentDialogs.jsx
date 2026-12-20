@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {SlidersHorizontal,FolderOpen,LoaderCircle,Check,RotateCw,Copy,ArrowUpRight,Circle} from 'lucide-react';
 import EditorPage,{useLeaveGuard} from './EditorPage.jsx';
 import AssistantSession from './AssistantSession.jsx';
-import {agentNextStep} from './presentation.mjs';
+import {agentNextStep} from '../../packages/asl-canvas/src/presentation.mjs';
 const baseName = (value) => (value || "").split(/[\\/]/).filter(Boolean).pop();
 const AGENT_CHOICES = [
   {id:'codex-app',name:'Codex',scopes:['project','user']},

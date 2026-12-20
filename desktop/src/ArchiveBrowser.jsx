@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Archive,FileText,RotateCw,Search,Trash2,Undo2} from 'lucide-react';
 import EditorPage,{useLeaveGuard} from './EditorPage.jsx';
 import PanelResize from './PanelResize.jsx';
-import Markdown from './Markdown.jsx';
+import Markdown from '../../packages/asl-canvas/src/Markdown.jsx';
 import './archive.css';
 
 export default function ArchiveBrowser({workspace,api,readOnly,onClose,onSaved}) {

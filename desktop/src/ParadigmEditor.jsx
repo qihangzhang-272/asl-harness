@@ -9,7 +9,7 @@ import {
   normalizeArchitecture, placeSkill, redoHistory, removeParadigm, removeScopeSkill, rootIds,
   saveRequest, sameState, scopeIncludes, scopeOf,  skillIndex,
   undoHistory, updateParadigm, validateDraft,
-} from './graph-model.mjs';
+} from '../../packages/asl-canvas/src/graph-model.mjs';
 
 const scopeTitle = (draft, scopeId) => scopeOf(draft, scopeId)?.title?.trim() || scopeId;
 

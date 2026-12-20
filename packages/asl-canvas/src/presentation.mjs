@@ -1,5 +1,3 @@
-import {marked} from 'marked';
-
 // Categories come only from Mode content, never keyword inference in the renderer.
 export const repositorySkillKey = skill => skill.repositoryPath || skill.id;
 
@@ -18,7 +16,22 @@ export function shortText(text, limit = 90) {
   return plain.length > limit ? `${plain.slice(0, limit)}…` : plain;
 }
 export function modeSummary(mode) {
-  return shortText(marked.lexer(mode?.document||'').find(token=>token.type==='paragraph')?.text,110);
+  const body=(mode?.document||'').replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/,'');
+  let fenceChar='',fenceLen=0;const paragraph=[];
+  for(const rawLine of body.split(/\r?\n/)){
+    const line=rawLine.trim();
+    if(!fenceChar){
+      const open=rawLine.match(/^[ \t]*(`{3,}|~{3,})/);
+      if(open){if(paragraph.length)break;fenceChar=open[1][0];fenceLen=open[1].length;continue;}
+      if(!line){if(paragraph.length)break;continue;}
+      if(/^(?:#{1,6}\s|[-*+]\s|\d+\.\s|>\s|<!--)/.test(line)){if(paragraph.length)break;continue;}
+      paragraph.push(line);
+    }else{
+      const close=rawLine.match(/^[ \t]*(`{3,}|~{3,})[ \t]*$/);
+      if(close&&close[1][0]===fenceChar&&close[1].length>=fenceLen){fenceChar='';fenceLen=0;}
+    }
+  }
+  return shortText(paragraph.join(' '),110);
 }
 export function skillPresentation(catalog, skill, modeId='') {
   const nodes=catalog.modes.filter(mode=>!modeId||mode.id===modeId)
@@ -83,8 +96,9 @@ export function scopeLabel(scope, target = "") {
 // ponytail: Mermaid owns layout and routing; this only projects validated local content.
 export function diagramForMode(mode, skills, paradigmId) {
   const escape = text => String(text).replace(/["<>#\x60\r\n\u2028\u2029]/g,ch=>`#${ch.codePointAt(0)};`);
-  const paradigm=mode.architecture?.paradigms?.find(p=>p.id===paradigmId)||mode.architecture?.paradigms?.[0];
-  const visible=paradigm?skills.filter(s=>paradigm.skills.includes(s.id)):mode.architecture?.paradigms?[]:skills;
+  const flows=mode.architecture?.workflows||mode.architecture?.paradigms;
+  const paradigm=flows?.find(p=>p.id===paradigmId)||flows?.[0];
+  const visible=paradigm?skills.filter(s=>paradigm.skills.includes(s.id)):flows?[]:skills;
   const nodes=visible.map((skill,index)=>{
     const entry=mode.architecture?.nodes?.find(n=>n.skill===skill.id)||{};
     return {id:skill.id,alias:`n${index}`,data:{...entry,skill,title:entry.title||skill.title}};
@@ -148,21 +162,21 @@ function filterLayout(layout, scopes) {
 export function filterArchitecture(architecture, included) {
   if(!architecture)return architecture;
   const nodes=(architecture.nodes||[]).filter(n=>included.has(n.skill));
-  if(architecture.paradigms){
+  const flowKey=architecture.workflows?'workflows':architecture.paradigms?'paradigms':null;
+  if(flowKey){
     const shared=(architecture.shared||[]).filter(s=>included.has(s));
-    const paradigms=architecture.paradigms
+    const flows=architecture[flowKey]
       .map(p=>({...p,skills:(p.skills||[]).filter(s=>included.has(s)),edges:filterEdges(p.edges,included)}))
       .filter(p=>p.skills.length);
-    const pruned={nodes,shared,paradigms};
+    const pruned={nodes,shared,[flowKey]:flows};
     if(architecture.layout){
       const scopes={shared:new Set(shared)};
-      for(const paradigm of paradigms)scopes[paradigm.id]=new Set(paradigm.skills);
+      for(const flow of flows)scopes[flow.id]=new Set(flow.skills);
       const layout=filterLayout(architecture.layout,scopes);
       if(Object.keys(layout).length)pruned.layout=layout;
     }
     return pruned;
   }
-  // Legacy pre-paradigm shape: there is no scope for layout to belong to, so it is dropped.
   return {nodes,edges:filterEdges(architecture.edges,included)};
 }
 
@@ -173,10 +187,11 @@ export function skillSections(catalog, modeId='') {
   const modes=modeId?catalog.modes.filter(m=>m.id===modeId):catalog.modes;
   const groups=modes.flatMap(mode=>{
     const architecture=mode.architecture;
-    const groups=architecture?.paradigms ? [
-      ...architecture.paradigms.map(p=>({id:p.id,title:p.title,skills:p.skills})),
+    const flows=architecture?.workflows||architecture?.paradigms;
+    const groups=flows ? [
+      ...flows.map(p=>({id:p.id,title:p.title,skills:p.skills})),
       {id:'shared',title:'通用能力',skills:architecture.shared||[]}]
-      : (mode.capabilities||[{title:'待定义工作范式',skills:mode.skills}]);
+      : (mode.capabilities||[{title:'待定义工作流',skills:mode.skills}]);
     const assigned=new Set(groups.flatMap(g=>g.skills));
     const remaining=mode.skills.filter(id=>!assigned.has(id));
     if(remaining.length)groups.push({id:'unassigned',title:'待归类',skills:remaining});

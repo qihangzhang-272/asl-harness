@@ -1,10 +1,10 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {Box, Layers3, Puzzle, Search, Send, Palette, PenLine, ChartNoAxesCombined, PanelsTopLeft} from 'lucide-react';
-import MermaidView from './MermaidView.jsx';
-import MermaidEdit from './MermaidEdit.jsx';
-import {modeDiagramDocument,sharedDiagram,skillNodes,diagramBlock} from './mode-diagrams.mjs';
-import {diagramForMode} from './presentation.mjs';
-import {diagramsIn,replaceDiagram,appendDiagramTemplate} from './mermaid-document.mjs';
+import MermaidView from '../../packages/asl-canvas/src/MermaidView.jsx';
+import MermaidEdit from '../../packages/asl-canvas/src/MermaidEdit.jsx';
+import {modeDiagramDocument,sharedDiagram,skillNodes,diagramBlock} from '../../packages/asl-canvas/src/mode-diagrams.mjs';
+import {diagramForMode} from '../../packages/asl-canvas/src/presentation.mjs';
+import {diagramsIn,replaceDiagram,appendDiagramTemplate} from '../../packages/asl-canvas/src/mermaid-document.mjs';
 import './graph-editor.css';
 import {useViewState} from './useViewState.jsx';
 

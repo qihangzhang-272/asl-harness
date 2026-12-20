@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LoaderCircle, X } from 'lucide-react';
-import {coreError} from './presentation.mjs';
+import {coreError} from '../../packages/asl-canvas/src/presentation.mjs';
 
 const cancellable = new Set(['run', 'readSkill', 'githubSkills', 'repositoryOverview', 'localSkills', 'localModes', 'native', 'mcp', 'discover', 'repositoryUpdates']);
 

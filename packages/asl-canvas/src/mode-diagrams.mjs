@@ -31,18 +31,20 @@ export const diagramBlock=(title,source)=>`\n\n## ${title}\n\n\`\`\`mermaid\n${s
 export function modeDiagramDocument(mode,skills) {
   if(diagramsIn(mode.document).length)return mode.document;
   const members=memberIds(rootIds(mode),skills);
-  const architecture=mode.architecture?.paradigms?mode.architecture:normalizeArchitecture(mode.architecture,members);
-  if(!architecture.paradigms.length&&!architecture.shared.length)
+  const rawFlows=mode.architecture?.workflows||mode.architecture?.paradigms;
+  const architecture=rawFlows?mode.architecture:normalizeArchitecture(mode.architecture,members);
+  const flows=architecture.workflows||architecture.paradigms||[];
+  if(!flows.length&&!(architecture.shared||[]).length)
     architecture.paradigms=[{id:'main',title:'技能协作',skills:members,edges:[]}];
   mode={...mode,architecture};
   let document=mode.document;
-  for(const paradigm of mode.architecture?.paradigms||[]) {
-    const graph=diagramForMode(mode,skills,paradigm.id);
+  for(const flow of (mode.architecture?.workflows||mode.architecture?.paradigms||[])) {
+    const graph=diagramForMode(mode,skills,flow.id);
     // An unauthored member collection must open as editable native nodes; authored
     // block/sequence/etc. documents returned above are never converted.
     let source=graph.source.replace(/^block-beta\ncolumns \d+/, 'flowchart LR');
     for(const node of graph.nodes)source=source.replace(new RegExp(`\\b${node.alias}\\b`,'g'),skillAlias(node.id));
-    document+=diagramBlock(paradigm.title,source);
+    document+=diagramBlock(flow.title,source);
   }
   if(mode.architecture?.shared?.length)document+=diagramBlock('通用能力',sharedDiagram(mode,skills));
   return document;

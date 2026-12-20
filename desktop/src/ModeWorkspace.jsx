@@ -2,17 +2,17 @@ import React, {createContext, useContext, useEffect, useMemo, useRef, useState} 
 import {FolderOpen, RotateCw} from 'lucide-react';
 import ParadigmEditor from './ParadigmEditor.jsx';
 import EditorPage from './EditorPage.jsx';
-import Markdown from './Markdown.jsx';
-import {diagramsIn,replaceDiagram,editFlowchart,diagramLabel,flowchartItems,appendDiagramTemplate} from './mermaid-document.mjs';
-import {structureItems,editStructure} from './mermaid-structure.mjs';
-import {modeDiagramDocument,skillNodes,diagramBlock,withoutSkillNodes} from './mode-diagrams.mjs';
-import MermaidEdit from './MermaidEdit.jsx';
+import Markdown from '../../packages/asl-canvas/src/Markdown.jsx';
+import {diagramsIn,replaceDiagram,editFlowchart,diagramLabel,flowchartItems,appendDiagramTemplate} from '../../packages/asl-canvas/src/mermaid-document.mjs';
+import {structureItems,editStructure} from '../../packages/asl-canvas/src/mermaid-structure.mjs';
+import {modeDiagramDocument,skillNodes,diagramBlock,withoutSkillNodes} from '../../packages/asl-canvas/src/mode-diagrams.mjs';
+import MermaidEdit from '../../packages/asl-canvas/src/MermaidEdit.jsx';
 import SkillCanvas from './SkillCanvas.jsx';
-import {memberIds} from './graph-model.mjs';
+import {memberIds} from '../../packages/asl-canvas/src/graph-model.mjs';
 import {ReadStatus} from './useReadTasks.jsx';
 import {
   candidateImportRequest, localSkillCandidates, modeDocument, readModeDocument,
-} from './presentation.mjs';
+} from '../../packages/asl-canvas/src/presentation.mjs';
 import './mode-workspace.css';
 
 // One page owns the draft, membership and native Mermaid; the core owns the write gate.

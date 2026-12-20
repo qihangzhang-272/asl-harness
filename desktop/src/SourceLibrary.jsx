@@ -1,10 +1,10 @@
 import React from 'react';
 import {Cloud, FolderOpen, ChevronRight, Layers3, ArrowLeft, Plus, RotateCw, Download, ArrowUpRight,Search,Puzzle,BookOpen} from 'lucide-react';
 import {ArchitectureMap} from './Architecture.jsx';
-import Markdown from './Markdown.jsx';
+import Markdown from '../../packages/asl-canvas/src/Markdown.jsx';
 import RepositoryMarkdown from './RepositoryMarkdown.jsx';
 import SkillFiles from './SkillFiles.jsx';
-import {shortText,modeSummary,repositoryKey,repositorySkillKey} from './presentation.mjs';
+import {shortText,modeSummary,repositoryKey,repositorySkillKey} from '../../packages/asl-canvas/src/presentation.mjs';
 import {useViewState} from './useViewState.jsx';
 
 const name = value => value.split(/[\\/]/).filter(Boolean).pop();

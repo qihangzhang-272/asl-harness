@@ -9,7 +9,7 @@ import React, {
   useState,
 } from "react";
 import SkillFiles from './SkillFiles.jsx';
-import {useTheme} from './useTheme.mjs';
+import {useTheme} from '../../packages/asl-canvas/src/useTheme.mjs';
 import SkillCanvas from './SkillCanvas.jsx';
 import EditorPage,{useLeaveGuard} from './EditorPage.jsx';
 import PanelResize from './PanelResize.jsx';
@@ -23,14 +23,14 @@ import SkillUpdate from './SkillUpdate.jsx';
 import SkillLibrary from './SkillLibrary.jsx';
 import {LibraryContext,ChangeImpact} from './SkillRelationships.jsx';
 import {affectedLocations} from './skill-relations.mjs';
-import Markdown from './Markdown.jsx';
+import Markdown from '../../packages/asl-canvas/src/Markdown.jsx';
 import {Placement} from './ParadigmEditor.jsx';
 import ModeWorkspace from './ModeWorkspace.jsx';
 import AgentPage from './AgentPage.jsx';
 import {useViewState,useScrollMemory} from './useViewState.jsx';
 import {ReadCache} from './read-cache.mjs';
-import {diagramsIn} from './mermaid-document.mjs';
-import {createHistory,commitHistory,undoHistory,redoHistory} from './graph-model.mjs';
+import {diagramsIn} from '../../packages/asl-canvas/src/mermaid-document.mjs';
+import {createHistory,commitHistory,undoHistory,redoHistory} from '../../packages/asl-canvas/src/graph-model.mjs';
 import SourceLibrary, {SourceTree} from './SourceLibrary.jsx';
 import {navigate} from './motion.js';
 import { LocalModes } from './LocalModes.jsx';
@@ -76,7 +76,7 @@ import {
   matchLocalModes,
   libraryGroups,
   repositorySkillKey,
-} from "./presentation.mjs";
+} from "../../packages/asl-canvas/src/presentation.mjs";
 
 const baseName = (value) => (value || "").split(/[\\/]/).filter(Boolean).pop();
 const NoticeContext = createContext(null);

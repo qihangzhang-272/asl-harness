@@ -130,6 +130,11 @@
 
 <!-- ASL:PROJECT STATUS START -->
 
+### 独立 Electron 壳冻结与共享轻画板抽离 · 2026-12-20
+
+- 原先位于 `desktop/src/` 的 20 个共享 Mermaid 画板、图模型与 Markdown 组件已抽离至独立共享包 `packages/asl-canvas/`，供 `plugins/dsh-asl-workspace` 与 `desktop` 共同引用，彻底消除 DSH 插件对 `../../../desktop/src/` 的反向跨目录耦合。
+- 独立 Electron 打包 App（`desktop/`，0.5.19）现阶段冻结为稳定历史壳，见 [desktop/README.md](../desktop/README.md)；后续演进聚焦 `Python CLI + DSH 原生插件 + packages/asl-canvas` 共享画板。
+
 ### DSH 原生工作区公开分发 · 2026-11-13 · 用户验收通过，仓库与安装包已公开
 
 - ASL 共享画板与原生插件已推送；公开 [dsh-asl](https://github.com/qihangzhang-272/dsh-asl) 固定上游源码，含预构建包、配置、架构约束与能力矩阵。Windows DSH 视觉和缩放经用户确认。

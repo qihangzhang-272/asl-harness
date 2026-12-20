@@ -1,9 +1,9 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { FileText, FolderOpen, Code, Save, Search, Puzzle, RotateCw,History } from 'lucide-react';
-import Markdown from './Markdown.jsx';
-import MermaidView from './MermaidView.jsx';
+import Markdown from '../../packages/asl-canvas/src/Markdown.jsx';
+import MermaidView from '../../packages/asl-canvas/src/MermaidView.jsx';
 import PanelResize from './PanelResize.jsx';
-import {diagramsIn,outlineFor} from './mermaid-document.mjs';
+import {diagramsIn,outlineFor} from '../../packages/asl-canvas/src/mermaid-document.mjs';
 import {useLeaveGuard} from './EditorPage.jsx';
 import {useViewState,useScrollMemory} from './useViewState.jsx';
 import SkillRelationships,{LibraryContext,ChangeImpact} from './SkillRelationships.jsx';

@@ -1,11 +1,11 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Button,Input} from '@deepseek-ai/dsh-client-ui-primitives';
 import {Code2,Plus,Scan,X,FileText,LoaderCircle,Check} from 'lucide-react';
-import MermaidView from '../../../desktop/src/MermaidView.jsx';
-import MermaidEdit from '../../../desktop/src/MermaidEdit.jsx';
-import {replaceDiagram,editFlowchart,appendDiagramTemplate} from '../../../desktop/src/mermaid-document.mjs';
-import {structureItems,editStructure} from '../../../desktop/src/mermaid-structure.mjs';
-import {modeDiagramDocument,skillNodes} from '../../../desktop/src/mode-diagrams.mjs';
+import MermaidView from '../../../packages/asl-canvas/src/MermaidView.jsx';
+import MermaidEdit from '../../../packages/asl-canvas/src/MermaidEdit.jsx';
+import {replaceDiagram,editFlowchart,appendDiagramTemplate} from '../../../packages/asl-canvas/src/mermaid-document.mjs';
+import {structureItems,editStructure} from '../../../packages/asl-canvas/src/mermaid-structure.mjs';
+import {modeDiagramDocument,skillNodes} from '../../../packages/asl-canvas/src/mode-diagrams.mjs';
 import {diagramsFor,bindingsFor,referencedSkills} from './diagram-model.mjs';
 
 export default function MermaidCanvas({mode,skills,api,refreshKey,onSkill,onPreview,onDiscover,onDirty,onContext}){

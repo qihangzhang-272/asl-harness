@@ -58,7 +58,7 @@ test('preloading and clicks share a request, refresh keeps the last good snapsho
 test('adding an existing library skill saves graph and membership together without copying it again',async()=>{
   const app=await fs.readFile(path.join(__dirname,'../src/App.jsx'),'utf8');
   const start=app.indexOf('  async function saveDiagram('),end=app.indexOf('\n  const openLibrary',start),calls=[];
-  const {createHistory}=await import('../src/graph-model.mjs');
+  const {createHistory}=await import('../../packages/asl-canvas/src/graph-model.mjs');
   const save=vm.runInNewContext('('+app.slice(start,end).trim()+')',{createHistory,historyFor:()=>null,workspace:'library',catalog:{skills:[{id:'known'}]},api:async(...args)=>{calls.push(args);return{};},catalogCache:{current:{delete(){}}},currentRoot:{current:'other'},loadRequest:{current:0},setLoadingRoot(){},load(){},setContentSaving(){},setMessage(){}});
   await save({id:'mode',fingerprint:'original',roots:['first']},'# 图',{skill:{id:'known'},placement:'research'});
   assert.equal(calls.length,1);const request=calls[0][2].request;

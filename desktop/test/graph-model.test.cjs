@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
-const model = () => import("../src/graph-model.mjs");
+const model = () => import("../../packages/asl-canvas/src/graph-model.mjs");
 
 test('removing a canvas node affects only its current paradigm, and prunes a last unused root',async()=>{
   const {removeScopeSkill}=await model();

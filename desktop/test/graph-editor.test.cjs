@@ -18,7 +18,7 @@ test("the editor keeps its external contract and never edits App.jsx", () => {
 });
 
 test("saving still goes through mode.save with fingerprint, document and roots", async () => {
-  const { saveRequest } = await import("../src/graph-model.mjs");
+  const { saveRequest } = await import("../../packages/asl-canvas/src/graph-model.mjs");
   const request = saveRequest({ mode: { id: "m", fingerprint: "fp", document: "doc", roots: ["a"] }, draft: { nodes: [], shared: ["a"], paradigms: [], layout: {} }, roots: ["a"] });
   assert.equal(request.operation, "mode.save");
   assert.equal(request.id, "m");
@@ -32,7 +32,7 @@ test("saving still goes through mode.save with fingerprint, document and roots",
 });
 
 test('member edits preserve authored Mermaid and cannot replace its relations with canvas draft edges',async()=>{
-  const {saveRequest}=await import('../src/graph-model.mjs');
+  const {saveRequest}=await import('../../packages/asl-canvas/src/graph-model.mjs');
   const document='# Mode\n\n```mermaid\nflowchart LR\n skill_a --> skill_b\n```\n';
   const original={nodes:[],shared:[],paradigms:[{id:'p',title:'P',description:'经验',skills:['a','b'],edges:[{from:'a',to:'b',label:'原关系'}]}]};
   const draft={...original,paradigms:[{...original.paradigms[0],skills:['a','b','c'],edges:[{from:'b',to:'a',label:'不该保存'}]}],layout:{}};

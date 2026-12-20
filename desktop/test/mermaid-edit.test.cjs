@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const original='flowchart LR\r\n%% 保留说明\r\n  skill_a["研究"]\r\n  skill_b{"写作"}\r\n  skill_a -->|"有证据"| skill_b\r\n';
 async function api(){
-  const module=await import('../src/mermaid-document.mjs');
+  const module=await import('../../packages/asl-canvas/src/mermaid-document.mjs');
   assert.equal(typeof module.editFlowchart,'function','原生图需要有保持原文的可视编辑入口');
   return module;
 }

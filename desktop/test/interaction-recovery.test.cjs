@@ -23,7 +23,7 @@ test('navigation does not isolate a visible canvas behind a view-transition snap
 });
 
 test('legacy safe Skill IDs remain visible and have distinct generated Mermaid identities',async()=>{
-  const {rootIds,memberIds}=await import('../src/graph-model.mjs'),{skillNodes}=await import('../src/mode-diagrams.mjs');
+  const {rootIds,memberIds}=await import('../../packages/asl-canvas/src/graph-model.mjs'),{skillNodes}=await import('../../packages/asl-canvas/src/mode-diagrams.mjs');
   const skills=[{id:'a-b',title:'连字符',requires:[]},{id:'a_b',title:'旧下划线',requires:[]}];
   assert.deepEqual(rootIds({roots:['a-b','a_b']}),['a-b','a_b']);
   assert.deepEqual(memberIds(['a-b','a_b'],skills),['a-b','a_b']);
@@ -43,7 +43,7 @@ test('leaving a reader records the latest position even before the queued scroll
 });
 
 test('structure drags cancel on blur and ignore other pointers, then allow another drag',async()=>{
-  const {attachStructureDrag}=await import('../src/mermaid-structure-dom.mjs');
+  const {attachStructureDrag}=await import('../../packages/asl-canvas/src/mermaid-structure-dom.mjs');
   const listeners=new Map(),moves=[];
   const element=key=>({dataset:{aslEdit:key},classList:{values:new Set(),add(v){this.values.add(v);},remove(v){this.values.delete(v);}},getBoundingClientRect:()=>({x:0,y:0,width:100,height:80})});
   const a=element('a'),b=element('b');b.closest=()=>b;

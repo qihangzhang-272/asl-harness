@@ -4,8 +4,8 @@ const model=import('../client/diagram-model.mjs');
 
 test('plugin renders exactly the same complete Mode diagrams as the desktop app',async()=>{
   const {diagramsFor}=await model;
-  const {modeDiagramDocument}=await import('../../../desktop/src/mode-diagrams.mjs');
-  const {diagramsIn}=await import('../../../desktop/src/mermaid-document.mjs');
+  const {modeDiagramDocument}=await import('../../../packages/asl-canvas/src/mode-diagrams.mjs');
+  const {diagramsIn}=await import('../../../packages/asl-canvas/src/mermaid-document.mjs');
   const skills=[{id:'research',title:'研究'},{id:'write',title:'写作'}];
   const mode={skills:['research','write'],roots:['research','write'],document:'# Mode',architecture:{nodes:[],shared:[],paradigms:[{id:'text',title:'内容',skills:['research','write'],edges:[{from:'research',to:'write',label:'材料'}]}]}};
   assert.deepEqual(diagramsFor(mode.document,mode,skills),diagramsIn(modeDiagramDocument(mode,skills)));

@@ -1,5 +1,3 @@
-import {marked} from 'marked';
-
 export const diagramTemplates=[
   {id:'flow',title:'流程图',source:'flowchart LR\n start["输入"]\n work["处理"]\n result["结果"]\n start --> work\n work --> result'},
   {id:'mindmap',title:'思维导图',source:'mindmap\n root((协作))\n  research[研究]\n   evidence[证据]\n  output[表达]'},
@@ -16,17 +14,40 @@ export function appendDiagramTemplate(document,type) {
 }
 
 export function diagramsIn(text='') {
-  const result=[];let title='架构',offset=0;
-  marked.walkTokens(marked.lexer(text),token=>{
-    if(token.type==='heading')title=token.text;
-    if(token.type==='code'&&token.lang?.trim().toLowerCase()==='mermaid') {
-      // Marked normalizes CRLF; locate the literal block without normalizing the authored file.
-      const pattern=new RegExp(token.raw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\n/g,'\\r?\\n'),'g');
-      pattern.lastIndex=offset;
-      const match=pattern.exec(text),start=match?.index??-1;if(match)offset=start+match[0].length;
-      result.push({title,source:token.text,line:start<0?null:text.slice(0,start).split('\n').length,start,raw:match?.[0]||token.raw});
+  const result=[];let title='架构';
+  const lines=text.match(/[^\n]*\n|[^\n]+$/g)||[];
+  let offset=0,lineNo=0,fenceChar='',fenceLen=0,inMermaid=false,startOffset=-1,startLine=0,blockTitle='架构',body=[];
+  for(const rawLine of lines){
+    lineNo++;
+    const line=rawLine.replace(/\r?\n$/,'');
+    if(!fenceChar){
+      const heading=line.match(/^[ \t]*#{1,6}[ \t]+(.+?)[ \t#]*$/);
+      if(heading){title=heading[1].trim();offset+=rawLine.length;continue;}
+      const open=line.match(/^[ \t]*(`{3,}|~{3,})[ \t]*([^\r\n]*)$/);
+      if(open){
+        fenceChar=open[1][0];fenceLen=open[1].length;
+        const lang=(open[2].trim().split(/\s+/)[0]||'').toLowerCase();
+        inMermaid=lang==='mermaid';
+        if(inMermaid){startOffset=offset;startLine=lineNo;blockTitle=title;body=[];}
+      }
+      offset+=rawLine.length;
+      continue;
     }
-  });
+    const close=line.match(/^[ \t]*(`{3,}|~{3,})[ \t]*$/);
+    if(close&&close[1][0]===fenceChar&&close[1].length>=fenceLen){
+      if(inMermaid){
+        const endWithLine=offset+rawLine.length;
+        const atEof=endWithLine===text.length;
+        const raw=atEof?text.slice(startOffset,endWithLine):text.slice(startOffset,offset+line.length);
+        result.push({title:blockTitle,source:body.join('\n'),line:startLine,start:startOffset,raw});
+      }
+      fenceChar='';fenceLen=0;inMermaid=false;body=[];
+      offset+=rawLine.length;
+      continue;
+    }
+    if(inMermaid)body.push(line);
+    offset+=rawLine.length;
+  }
   return result;
 }
 
@@ -165,7 +186,18 @@ export const diagramLabel=text=>String(text).replace(/["<>#`\r\n\u2028\u2029]/g,
 // A literal heading outline. Semantic work patterns must be authored, never guessed.
 export function outlineFor(text='') {
   const body=text.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/,'');
-  const headings=marked.lexer(body).filter(t=>t.type==='heading').slice(0,28);
+  const headings=[];let fenceChar='',fenceLen=0;
+  for(const rawLine of body.split(/\r?\n/)){
+    if(!fenceChar){
+      const open=rawLine.match(/^[ \t]*(`{3,}|~{3,})/);
+      if(open){fenceChar=open[1][0];fenceLen=open[1].length;continue;}
+      const heading=rawLine.match(/^[ \t]*(#{1,6})[ \t]+(.+?)[ \t#]*$/);
+      if(heading){headings.push({depth:heading[1].length,text:heading[2].trim()});if(headings.length>=28)break;}
+    }else{
+      const close=rawLine.match(/^[ \t]*(`{3,}|~{3,})[ \t]*$/);
+      if(close&&close[1][0]===fenceChar&&close[1].length>=fenceLen){fenceChar='';fenceLen=0;}
+    }
+  }
   if(headings.length<2)return '';
   const stack=[{depth:headings[0].depth,level:1}];
   return ['mindmap',`  root(("${diagramLabel(headings[0].text)}"))`,...headings.slice(1).map((h,i)=>{

@@ -1,6 +1,6 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ArrowLeft} from 'lucide-react';
-import Markdown from './Markdown.jsx';
+import Markdown from '../../packages/asl-canvas/src/Markdown.jsx';
 import {repositoryDocumentLink,repositoryLanguageOptions} from './repository-links.mjs';
 import {useViewState,useScrollMemory} from './useViewState.jsx';
 

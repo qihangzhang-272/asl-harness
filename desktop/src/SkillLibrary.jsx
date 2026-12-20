@@ -1,6 +1,6 @@
 import React, {useEffect,useRef,useState} from 'react';
 import {Layers3, Puzzle, ChevronRight, FileText} from 'lucide-react';
-import {allSkillSection, skillSections, skillPresentation, shortText} from './presentation.mjs';
+import {allSkillSection, skillSections, skillPresentation, shortText} from '../../packages/asl-canvas/src/presentation.mjs';
 import {ArchitectureMap} from './Architecture.jsx';
 import SkillCanvas from './SkillCanvas.jsx';
 import PanelResize from './PanelResize.jsx';

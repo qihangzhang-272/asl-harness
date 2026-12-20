@@ -2,13 +2,13 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
 test('Mode summaries reuse authored introductions without showing diagrams or headings',async()=>{
-  const {modeSummary}=await import('../src/presentation.mjs');
+  const {modeSummary}=await import('../../packages/asl-canvas/src/presentation.mjs');
   assert.equal(modeSummary({document:'# 研究\n\n```mermaid\nflowchart LR\n```\n\n用于**来源核查**与研究。\n\n下一段。'}),'用于来源核查与研究。');
   assert.equal(modeSummary({document:'# 未写说明\n'}),'');
 });
 
 test('skill labels reuse unambiguous Mode wording and preserve raw skill content',async()=>{
-  const {skillPresentation}=await import('../src/presentation.mjs');
+  const {skillPresentation}=await import('../../packages/asl-canvas/src/presentation.mjs');
   const skill={id:'search',title:'Search',description:'MUST USE for search'};
   const catalog={modes:[{id:'research',architecture:{nodes:[{skill:'search',title:'网络检索',note:'核查公开来源。'}]}},{id:'writing',architecture:{nodes:[{skill:'search',title:'网络检索',note:'核查公开来源。'}]}}]};
   assert.deepEqual(skillPresentation(catalog,skill),{title:'网络检索',description:'核查公开来源。'});
@@ -20,7 +20,7 @@ test('skill labels reuse unambiguous Mode wording and preserve raw skill content
 });
 
 test('next steps identify the native Agent and the configured scope',async()=>{
-  const {agentNextStep}=await import('../src/presentation.mjs');
+  const {agentNextStep}=await import('../../packages/asl-canvas/src/presentation.mjs');
   assert.match(agentNextStep('Codex','project','/工作/研究项目'),/Codex.*研究项目.*新会话.*任务/);
   assert.match(agentNextStep('Claude Code','user'),/Claude Code.*新会话/);
   assert.match(agentNextStep('Codex','user',null),/Codex.*新会话/);
@@ -28,7 +28,7 @@ test('next steps identify the native Agent and the configured scope',async()=>{
 });
 
 test('configuration copy names the outcome rather than exposing preset jargon',async()=>{
-  const {errorText,scopeLabel}=await import('../src/presentation.mjs');
+  const {errorText,scopeLabel}=await import('../../packages/asl-canvas/src/presentation.mjs');
   assert.doesNotMatch(scopeLabel('preset','Writing'),/预设/);
   assert.match(errorText('Mode capital-markets-desk has an invalid definition'),/capital-markets-desk.*mode.yaml/);
   assert.doesNotMatch(errorText('DeepSeek preset output directory name must match [a-z0-9][a-z0-9-]*'),/预设/);
@@ -37,14 +37,14 @@ test('configuration copy names the outcome rather than exposing preset jargon',a
 });
 
 test('all skills show one record per skill instead of repeating every work paradigm',async()=>{
-  const {allSkillSection}=await import('../src/presentation.mjs');
+  const {allSkillSection}=await import('../../packages/asl-canvas/src/presentation.mjs');
   const catalog={skills:[{id:'read'},{id:'write'}],modes:[{id:'one',skills:['read','write']},{id:'two',skills:['read']}]};
   assert.deepEqual(allSkillSection(catalog).skills,['read','write']);
   assert.equal(allSkillSection(catalog).title,'全部技能');
 });
 
 test('local Mode matching spans environments but never treats a name as source identity', async () => {
-  const { matchLocalModes } = await import('../src/presentation.mjs');
+  const { matchLocalModes } = await import('../../packages/asl-canvas/src/presentation.mjs');
   const rows = [{id:'write', workspace:'/a', repository:'git@github.com:Author/Skills.git'},
     {id:'write', workspace:'/b', repository:'https://github.com/other/skills'},
     {id:'research', workspace:'/c', repository:'https://github.com/author/skills'}];
@@ -54,7 +54,7 @@ test('local Mode matching spans environments but never treats a name as source i
   assert.equal(matches[1].sameSource, false);
 });
 test('restoration validates mode and skill against the selected local environment',async()=>{
-  const {restoreView}=await import('../src/presentation.mjs');
+  const {restoreView}=await import('../../packages/asl-canvas/src/presentation.mjs');
   const catalog={modes:[{id:'research',skills:['lookup']},{id:'writing',skills:['draft']}],skills:[{id:'lookup'},{id:'draft'}]};
   assert.deepEqual(restoreView(catalog,{mode:'writing',page:'skills',view:'list',skill:'draft',query:'中文'}),
     {mode:'writing',page:'skills',view:'list',skill:'draft',query:'中文',provider:'github-import',githubUrl:''});
@@ -66,7 +66,7 @@ test('restoration validates mode and skill against the selected local environmen
 });
 
 test('each actual skill is exactly one node and only authored links are shown', async () => {
-  const { capabilityGroups, diagramForMode } = await import('../src/presentation.mjs');
+  const { capabilityGroups, diagramForMode } = await import('../../packages/asl-canvas/src/presentation.mjs');
   const skills = [{ id: 'a', title: 'A', requires: [] }, { id: 'b', title: 'B', requires: ['a'] }];
   const mode = { id: 'm', title: '工作', capabilities: [{ title: '资料', skills: ['a', 'b'], icon: '🧠', color: '#123456' }],
     architecture: { nodes: [{skill:'a',title:'资料积累'}], edges:[{from:'a',to:'b',label:'参考'}] } };
@@ -89,7 +89,7 @@ test('each actual skill is exactly one node and only authored links are shown', 
 
 test("skill categories retain inventory but never fabricate an architecture", async () => {
   const { capabilityGroups, diagramForMode, filterArchitecture } =
-    await import("../src/presentation.mjs");
+    await import("../../packages/asl-canvas/src/presentation.mjs");
   const skills = [
     { id: "a", title: "资料检索", description: "研究资料", requires: [] },
     { id: "b", title: "配图", description: "生成插画", requires: ["a"] },
@@ -109,7 +109,7 @@ test("skill categories retain inventory but never fabricate an architecture", as
 });
 
 test('Mermaid receives branches, merges and cycles without executable user syntax', async () => {
-  const {diagramForMode}=await import('../src/presentation.mjs');
+  const {diagramForMode}=await import('../../packages/asl-canvas/src/presentation.mjs');
   const skills='abcd'.split('').map(id=>({id,title:id}));
   skills[0].title='"]\nclick n1 "https://evil"\n<script>';
   const edges=[{from:'a',to:'b'},{from:'a',to:'c'},{from:'b',to:'d'},{from:'c',to:'d'},{from:'d',to:'a'}];
@@ -122,7 +122,7 @@ test('Mermaid receives branches, merges and cycles without executable user synta
 });
 
 test('native Mermaid projection retains the authored condition without creating extra nodes',async()=>{
-  const {diagramForMode}=await import('../src/presentation.mjs');
+  const {diagramForMode}=await import('../../packages/asl-canvas/src/presentation.mjs');
   const skills=[{id:'a',title:'研究'},{id:'b',title:'写作'}];
   const graph=diagramForMode({architecture:{edges:[{from:'a',to:'b',label:'研究材料',condition:'证据充分'}]}},skills);
   assert.match(graph.source,/研究材料 · 证据充分/);
@@ -132,13 +132,13 @@ test('native Mermaid projection retains the authored condition without creating 
 });
 
 test("scope labels never confuse current user with a selected project", async () => {
-  const { scopeLabel } = await import("../src/presentation.mjs");
+  const { scopeLabel } = await import("../../packages/asl-canvas/src/presentation.mjs");
   assert.equal(scopeLabel("project", "我的文章"), "仅项目 · 我的文章");
   assert.equal(scopeLabel("user"), "我的所有项目");
   assert.equal(scopeLabel("preset", "创作"), "DeepSeek 中的工作模式 · 创作");
 });
 test("unclassified skills never receive keyword-inferred business categories", async () => {
-  const { capabilityGroups } = await import("../src/presentation.mjs");
+  const { capabilityGroups } = await import("../../packages/asl-canvas/src/presentation.mjs");
   const groups = capabilityGroups([
     {
       id: "topic-research-deposition",
@@ -151,7 +151,7 @@ test("unclassified skills never receive keyword-inferred business categories", a
 });
 
 test("skill format errors explain what to fix without hiding other errors", async () => {
-  const { errorText } = await import("../src/presentation.mjs");
+  const { errorText } = await import("../../packages/asl-canvas/src/presentation.mjs");
   assert.equal(
     errorText("Skill product-analysis has invalid frontmatter"),
     "技能开头的名称和说明格式不完整，请保留原文顶部的 --- 信息区。",
@@ -161,7 +161,7 @@ test("skill format errors explain what to fix without hiding other errors", asyn
 });
 
 test('paradigm selection renders only that skill subgraph with shared capability separate',async()=>{
-  const {diagramForMode,skillSections,filterArchitecture}=await import('../src/presentation.mjs');
+  const {diagramForMode,skillSections,filterArchitecture}=await import('../../packages/asl-canvas/src/presentation.mjs');
   const skills=['search','a','b','c'].map(id=>({id,title:id}));
   const mode={id:'work',title:'Work',skills:skills.map(s=>s.id),architecture:{nodes:[],shared:['search'],paradigms:[
     {id:'one',title:'Research',description:'Research then analyze',skills:['a','b'],edges:[{from:'a',to:'b',label:'evidence'},{from:'b',to:'a',label:'question'}]},
@@ -179,7 +179,7 @@ test('paradigm selection renders only that skill subgraph with shared capability
 });
 
 test("manual categories override suggestions and deletion leaves unclassified skills", async () => {
-  const { capabilityGroups, diagramForMode } = await import("../src/presentation.mjs");
+  const { capabilityGroups, diagramForMode } = await import("../../packages/asl-canvas/src/presentation.mjs");
   const skills = [{ id: "writer", title: "写作", requires: [] }, { id: "search", title: "研究", requires: [] }];
   const categories = [{ title: "我的类别", skills: ["writer"] }, { title: "空类别", skills: [] }];
   const groups = capabilityGroups(skills, categories);
@@ -189,7 +189,7 @@ test("manual categories override suggestions and deletion leaves unclassified sk
 });
 
 test("adding a discovered skill to another Mode reuses the local version unless replacement is explicit", async () => {
-  const { adoptionRequest } = await import("../src/presentation.mjs");
+  const { adoptionRequest } = await import("../../packages/asl-canvas/src/presentation.mjs");
   const catalog = {
     skills: [{ id: "writer", fingerprint: "local-edits" }],
     modes: [{ id: "work", fingerprint: "mode-version", document: "# 工作", roots: ["search"],

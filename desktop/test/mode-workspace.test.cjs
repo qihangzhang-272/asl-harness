@@ -79,7 +79,7 @@ test("a new Mode folder uses the core rule and explains an invalid or empty name
 });
 
 test("candidate dedup uses the real package source, not just the skill id", async () => {
-  const { localSkillCandidates, sourceKey } = await import("../src/presentation.mjs");
+  const { localSkillCandidates, sourceKey } = await import("../../packages/asl-canvas/src/presentation.mjs");
   assert.equal(sourceKey("C:\\skills\\writer"), sourceKey("file:///C:/skills/writer"));
   const library = [{ id: "writer", title: "写作", fingerprint: "fp1", source: "file:///C:/skills/writer" }];
   const candidates = localSkillCandidates(library, [
@@ -99,7 +99,7 @@ test("candidate dedup uses the real package source, not just the skill id", asyn
 });
 
 test("a same-name library version is reused instead of silently overwritten", async () => {
-  const { candidateImportRequest } = await import("../src/presentation.mjs");
+  const { candidateImportRequest } = await import("../../packages/asl-canvas/src/presentation.mjs");
   assert.equal(candidateImportRequest({ id: "writer", source: "D:\\other\\writer" }, { id: "writer" }), null);
   assert.equal(candidateImportRequest({ id: "writer", source: "" }, null), null);
   assert.deepEqual(
@@ -109,7 +109,7 @@ test("a same-name library version is reused instead of silently overwritten", as
 });
 
 test("filterArchitecture keeps pruned layout and the v0.4 edge fields", async () => {
-  const { filterArchitecture } = await import("../src/presentation.mjs");
+  const { filterArchitecture } = await import("../../packages/asl-canvas/src/presentation.mjs");
   const architecture = {
     nodes: [],
     shared: ["s"],
@@ -128,7 +128,7 @@ test("filterArchitecture keeps pruned layout and the v0.4 edge fields", async ()
 });
 
 test("restoreView collapses legacy category and list views into one skill view", async () => {
-  const { restoreView } = await import("../src/presentation.mjs");
+  const { restoreView } = await import("../../packages/asl-canvas/src/presentation.mjs");
   const catalog = { modes: [{ id: "m", skills: ["a"] }], skills: [{ id: "a" }] };
   assert.equal(restoreView(catalog, { mode: "m", view: "categories" }).view, "list");
   assert.equal(restoreView(catalog, { mode: "m", view: "list" }).view, "list");
@@ -138,7 +138,7 @@ test("restoreView collapses legacy category and list views into one skill view",
 });
 
 test("the Mode document round-trips the name and the Markdown body", async () => {
-  const { modeDocument, readModeDocument } = await import("../src/presentation.mjs");
+  const { modeDocument, readModeDocument } = await import("../../packages/asl-canvas/src/presentation.mjs");
   const document = modeDocument("内容创作", "先研究，再成稿。\n\n- 交付可检查");
   assert.match(document, /^# 内容创作\n\n先研究/);
   assert.deepEqual(readModeDocument(document), { name: "内容创作", body: "先研究，再成稿。\n\n- 交付可检查" });

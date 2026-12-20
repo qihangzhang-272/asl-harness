@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,ChevronsDownUp,ChevronsUpDown,Expand,Minimize2,PanelRightClose,PanelRightOpen,RefreshCw,X} from 'lucide-react';
-import Markdown from '../../../desktop/src/Markdown.jsx';
+import Markdown from '../../../packages/asl-canvas/src/Markdown.jsx';
 import FileTree from './FileTree.jsx';
 import {ResizeHandle,ZoomControl,useSavedSize,withFileNewlines,scrollPosition,restorePosition} from './DocumentControls.jsx';
 

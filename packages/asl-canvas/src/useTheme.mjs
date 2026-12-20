@@ -1,9 +1,7 @@
 import {useSyncExternalStore} from 'react';
+import {readTheme} from './theme.mjs';
 
-export function readTheme(doc,media){
-  if(doc.documentElement.hasAttribute('data-ds-theme-source'))return doc.body.hasAttribute('data-ds-dark-theme')?'dark':'light';
-  return media.matches?'dark':'light';
-}
+export {readTheme};
 function snapshot(){return readTheme(document,window.matchMedia('(prefers-color-scheme: dark)'));}
 function subscribe(notify){
   const media=window.matchMedia('(prefers-color-scheme: dark)');

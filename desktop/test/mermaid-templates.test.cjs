@@ -2,14 +2,14 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 
 test('automatic flow direction preserves declarations and relations',async()=>{
-  const {editFlowchart}=await import('../src/mermaid-document.mjs');
+  const {editFlowchart}=await import('../../packages/asl-canvas/src/mermaid-document.mjs');
   const source='flowchart LR\n A["输入"]\n B["复核"]\n C["反馈"]\n A --> B\n A --> C\n';
   assert.equal(editFlowchart(source,{kind:'direction',direction:'TD'}),source.replace('flowchart LR','flowchart TD'));
   assert.throws(()=>editFlowchart(source,{kind:'direction',direction:'bad'}),/方向/);
 });
 
 test('new diagrams append unique titles without changing existing Markdown or CRLF',async()=>{
-  const {appendDiagramTemplate,diagramsIn}=await import('../src/mermaid-document.mjs');
+  const {appendDiagramTemplate,diagramsIn}=await import('../../packages/asl-canvas/src/mermaid-document.mjs');
   assert.equal(typeof appendDiagramTemplate,'function');
   let document='# 我的模式\r\n\r\n保留正文\r\n';
   for(const type of ['flow','mindmap','sequence','flow']) {

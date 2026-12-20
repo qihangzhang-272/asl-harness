@@ -1,11 +1,11 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {RotateCcw,MoreHorizontal,PanelRight,X,Pencil,Save} from 'lucide-react';
 import EditorPage,{useLeaveGuard} from './EditorPage.jsx';
-import MermaidView from './MermaidView.jsx';
-import Markdown from './Markdown.jsx';
-import {modeDiagramDocument} from './mode-diagrams.mjs';
-import {diagramsIn} from './mermaid-document.mjs';
-import {renderDiagram} from './mermaid-render.mjs';
+import MermaidView from '../../packages/asl-canvas/src/MermaidView.jsx';
+import Markdown from '../../packages/asl-canvas/src/Markdown.jsx';
+import {modeDiagramDocument} from '../../packages/asl-canvas/src/mode-diagrams.mjs';
+import {diagramsIn} from '../../packages/asl-canvas/src/mermaid-document.mjs';
+import {renderDiagram} from '../../packages/asl-canvas/src/mermaid-render.mjs';
 import {modeChanges} from './mode-evolution.mjs';
 import './mode-history.css';
 

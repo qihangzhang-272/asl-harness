@@ -1,0 +1,39 @@
+{
+  "name": "@asl/canvas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared lightweight Mermaid canvas, diagram model, and Markdown presentation package for ASL Harness (used by DSH native plugin and frozen desktop shell).",
+  "license": "MIT",
+  "exports": {
+    "./Markdown.jsx": "./src/Markdown.jsx",
+    "./MermaidView.jsx": "./src/MermaidView.jsx",
+    "./MermaidEdit.jsx": "./src/MermaidEdit.jsx",
+    "./diagram-evolution.mjs": "./src/diagram-evolution.mjs",
+    "./graph-model.mjs": "./src/graph-model.mjs",
+    "./mermaid-canvas.mjs": "./src/mermaid-canvas.mjs",
+    "./mermaid-clipboard.mjs": "./src/mermaid-clipboard.mjs",
+    "./mermaid-controls.mjs": "./src/mermaid-controls.mjs",
+    "./mermaid-document.mjs": "./src/mermaid-document.mjs",
+    "./mermaid-handles.mjs": "./src/mermaid-handles.mjs",
+    "./mermaid-inline.mjs": "./src/mermaid-inline.mjs",
+    "./mermaid-render.mjs": "./src/mermaid-render.mjs",
+    "./mermaid-shortcuts.mjs": "./src/mermaid-shortcuts.mjs",
+    "./mermaid-structure-dom.mjs": "./src/mermaid-structure-dom.mjs",
+    "./mermaid-structure.mjs": "./src/mermaid-structure.mjs",
+    "./mermaid.css": "./src/mermaid.css",
+    "./mode-diagrams.mjs": "./src/mode-diagrams.mjs",
+    "./presentation.mjs": "./src/presentation.mjs",
+    "./stitch-theme.css": "./src/stitch-theme.css",
+    "./theme.mjs": "./src/theme.mjs",
+    "./useTheme.mjs": "./src/useTheme.mjs"
+  },
+  "peerDependencies": {
+    "dompurify": "^3.0.0",
+    "lucide-react": "^1.0.0",
+    "marked": "^16.0.0",
+    "mermaid": "^12.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

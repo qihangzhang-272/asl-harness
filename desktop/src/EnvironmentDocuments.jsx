@@ -2,7 +2,7 @@ import React,{useContext,useEffect,useRef,useState} from 'react';
 import {Plus,FileText,Save,Archive,RotateCw,History} from 'lucide-react';
 import EditorPage,{useLeaveGuard} from './EditorPage.jsx';
 import PanelResize from './PanelResize.jsx';
-import Markdown from './Markdown.jsx';
+import Markdown from '../../packages/asl-canvas/src/Markdown.jsx';
 import FeedbackDetails,{blankFeedback} from './FeedbackDetails.jsx';
 import {LibraryContext,ChangeImpact} from './SkillRelationships.jsx';
 import FileHistory from './FileHistory.jsx';

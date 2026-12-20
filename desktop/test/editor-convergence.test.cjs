@@ -11,14 +11,14 @@ test('new, legacy and native diagrams use one Mode workspace',()=>{
 });
 
 test('membership edits preserve coordinates already authored, never manufacture layout',async()=>{
-  const {normalizeArchitecture,placeSkill,materializeArchitecture}=await import('../src/graph-model.mjs');
+  const {normalizeArchitecture,placeSkill,materializeArchitecture}=await import('../../packages/asl-canvas/src/graph-model.mjs');
   const draft=normalizeArchitecture({shared:[],paradigms:[{id:'p',title:'P',description:'D',skills:['a']}],layout:{p:{a:{x:2,y:3}}}},['a','b']);
   const result=materializeArchitecture(placeSkill(draft,'b','p'));
   assert.deepEqual(result.layout,{p:{a:{x:2,y:3}}});
 });
 
 test('native source is never re-generated when opening any supported diagram',async()=>{
-  const {modeDiagramDocument}=await import('../src/mode-diagrams.mjs');
+  const {modeDiagramDocument}=await import('../../packages/asl-canvas/src/mode-diagrams.mjs');
   for(const type of ['sequenceDiagram','stateDiagram-v2','mindmap','flowchart LR']){
     const document=`# M\r\n\r\n\`\`\`mermaid\r\n${type}\r\n\`\`\`\r\n`;
     assert.equal(modeDiagramDocument({document,architecture:{paradigms:[]}},[]),document);
@@ -26,7 +26,7 @@ test('native source is never re-generated when opening any supported diagram',as
 });
 
 test('removing membership cannot leave a clickable orphan or discard complex source',async()=>{
-  const {withoutSkillNodes}=await import('../src/mode-diagrams.mjs');
+  const {withoutSkillNodes}=await import('../../packages/asl-canvas/src/mode-diagrams.mjs');
   const document='# M\n```mermaid\nflowchart LR\n skill_a["A"]\n skill_b["B"]\n skill_a --> skill_b\n```';
   assert.doesNotMatch(withoutSkillNodes(document,['a']),/skill_a/);
   assert.match(withoutSkillNodes(document,['a']),/skill_b/);

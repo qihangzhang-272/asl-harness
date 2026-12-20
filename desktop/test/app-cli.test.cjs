@@ -7,7 +7,7 @@ const app=fs.readFileSync(path.join(__dirname,'../src/App.jsx'),'utf8');
 const part=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
 
 test('ordinary diagram and text saves apply once; there is no discarded check before the write',async()=>{
-  const {createHistory}=await import('../src/graph-model.mjs');
+  const {createHistory}=await import('../../packages/asl-canvas/src/graph-model.mjs');
   for(const [name,end] of [['saveDiagram','  const openLibrary'],['saveContent','  async function applyEdit']]){
     const calls=[];
     const context={createHistory,historyFor:()=>null,catalog:{skills:[]},workspace:'library',currentRoot:{current:'other'},catalogCache:{current:{delete(){}}},loadRequest:{current:5},setLoadingRoot(){},
@@ -25,7 +25,7 @@ test('ordinary diagram and text saves apply once; there is no discarded check be
 test('frontend presents a short error but preserves complete CLI diagnostics',async()=>{
   const diagnostic={code:'MERMAID_RENDER_FAILED',message:'MODE.md · line 8: syntax error\n'.repeat(12),
     details:[{file:'MODE.md',line:8,action:'修正 Mermaid 原文，重新提交'}]};
-  const {coreError}=await import('../src/presentation.mjs');
+  const {coreError}=await import('../../packages/asl-canvas/src/presentation.mjs');
   const api=vm.runInNewContext(`(${part('async function api','function IconButton').trim()})`,{
     window:{asl:{run:async()=>({ok:false,error:diagnostic.message,code:diagnostic.code,details:diagnostic.details})}},coreError});
   await assert.rejects(()=>api('run','edit',{}),error=>{
@@ -39,7 +39,7 @@ test('frontend presents a short error but preserves complete CLI diagnostics',as
 
 test('background reads preserve the same short error and Agent diagnostics as direct reads',async()=>{
   const diagnostic={ok:false,code:'MERMAID_RENDER_FAILED',error:'C:/private/MODE.md\nSyntax error'.repeat(20),details:[{line:8}]};
-  const presentation=await import('../src/presentation.mjs'),errors=[];
+  const presentation=await import('../../packages/asl-canvas/src/presentation.mjs'),errors=[];
   const source=fs.readFileSync(path.join(__dirname,'../src/useReadTasks.jsx'),'utf8').split('export function ReadStatus')[0]
     .replace(/^import[^\n]+\n/gm,'').replace('export function','function');
   const context=vm.createContext({...presentation,crypto,window:{asl:{read:async()=>diagnostic,cancelRead:async()=>{}}},
@@ -51,7 +51,7 @@ test('background reads preserve the same short error and Agent diagnostics as di
 });
 
 test('a completed Skill import is disclosed when the following Mode save fails',async()=>{
-  const model=await import('../src/graph-model.mjs'),presentation=await import('../src/presentation.mjs');
+  const model=await import('../../packages/asl-canvas/src/graph-model.mjs'),presentation=await import('../../packages/asl-canvas/src/presentation.mjs');
   const messages=[],calls=[];
   const context={...model,...presentation,workspace:'/library',historyFor:()=>null,catalog:{skills:[]},
     loadRequest:{current:0},setLoadingRoot(){},setContentSaving(){},setExternalChange(){},setMessage:value=>messages.push(value),
@@ -64,18 +64,18 @@ test('a completed Skill import is disclosed when the following Mode save fails',
 });
 
 test('canvas saving is visible without exposing parser text or extra persistent controls',()=>{
-  const source=fs.readFileSync(path.join(__dirname,'../src/MermaidEdit.jsx'),'utf8');
+  const source=fs.readFileSync(path.join(__dirname,'../../packages/asl-canvas/src/MermaidEdit.jsx'),'utf8');
   assert.match(source,/busy&&<[^>]+role="status"[^>]*>[^<]*正在保存/);
 });
 
 test('diagram preview keeps parser diagnostics behind an explicit details action',()=>{
-  const view=fs.readFileSync(path.join(__dirname,'../src/MermaidView.jsx'),'utf8');
+  const view=fs.readFileSync(path.join(__dirname,'../../packages/asl-canvas/src/MermaidView.jsx'),'utf8');
   assert.match(view,/<details><summary>详细错误<\/summary><pre>\{error\}<\/pre><\/details>/);
   assert.doesNotMatch(view,/<strong>这张图需要修正<\/strong><pre>/);
 });
 
 test('direct canvas history restores document and membership only after a successful fingerprinted save',async()=>{
-  const model=await import('../src/graph-model.mjs'),entries=new Map(),calls=[],messages=[];
+  const model=await import('../../packages/asl-canvas/src/graph-model.mjs'),entries=new Map(),calls=[],messages=[];
   let mode={id:'m',path:'/library/modes/m',title:'测试模式',fingerprint:'0',document:'# 原文',roots:['a'],architecture:{shared:['a']}};
   let fail=false;
   const context={...model,workspace:'/library',catalog:{skills:[{id:'a'},{id:'b'}]},

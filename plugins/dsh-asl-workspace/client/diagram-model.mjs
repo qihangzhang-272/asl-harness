@@ -1,6 +1,6 @@
-import {modeDiagramDocument,skillNodes} from '../../../desktop/src/mode-diagrams.mjs';
-import {diagramsIn,flowchartItems} from '../../../desktop/src/mermaid-document.mjs';
-import {structureItems} from '../../../desktop/src/mermaid-structure.mjs';
+import {modeDiagramDocument,skillNodes} from '../../../packages/asl-canvas/src/mode-diagrams.mjs';
+import {diagramsIn,flowchartItems} from '../../../packages/asl-canvas/src/mermaid-document.mjs';
+import {structureItems} from '../../../packages/asl-canvas/src/mermaid-structure.mjs';
 
 export function bindingsFor(source,skills){
   const lookup=new Map(skillNodes(skills).map(n=>[n.alias,[n.data.skill.id]]));

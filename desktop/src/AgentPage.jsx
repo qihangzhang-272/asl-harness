@@ -3,7 +3,7 @@ import {RotateCw, ChevronRight, Plug, Plus, Layers3, Check, CircleAlert, Power, 
 import McpPanel from './McpPanel.jsx';
 import AssistantSession from './AssistantSession.jsx';
 import {connectionValues as argsFor,updateConnection} from './connection-actions.mjs';
-import {agentNextStep} from './presentation.mjs';
+import {agentNextStep} from '../../packages/asl-canvas/src/presentation.mjs';
 
 const baseName=value=>(value||'').split(/[\\/]/).filter(Boolean).pop();
 

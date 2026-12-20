@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {FileText,FolderOpen} from 'lucide-react';
 import EditorPage from './EditorPage.jsx';
 import PanelResize from './PanelResize.jsx';
-import Markdown from './Markdown.jsx';
+import Markdown from '../../packages/asl-canvas/src/Markdown.jsx';
 
 export default function ModeFiles({workspace,mode,api,onClose,initialFile='MODE.md'}){
   const [file,setFile]=useState(initialFile),[data,setData]=useState(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);

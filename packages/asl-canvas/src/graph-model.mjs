@@ -115,7 +115,8 @@ export function normalizeArchitecture(architecture, members = []) {
   }
   const shared = unique((Array.isArray(source.shared) ? source.shared : []).filter((id) => allowed.has(id)));
   const legacy = Array.isArray(source.edges) ? source.edges : [];
-  const authored = Array.isArray(source.paradigms) ? source.paradigms
+  const authored = Array.isArray(source.workflows) ? source.workflows
+    : Array.isArray(source.paradigms) ? source.paradigms
     : legacy.length ? [{
       id: 'existing', title: '原有技能关系', description: '',
       skills: unique(legacy.flatMap((edge) => [edge?.from, edge?.to])).filter((id) => allowed.has(id)),

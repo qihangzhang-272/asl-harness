@@ -1,5 +1,5 @@
-import {diagramsIn} from './mermaid-document.mjs';
-import {renderDiagram} from './mermaid-render.mjs';
+import {diagramsIn} from '../../packages/asl-canvas/src/mermaid-document.mjs';
+import {renderDiagram} from '../../packages/asl-canvas/src/mermaid-render.mjs';
 window.validateMermaid=async documents=>{
   const errors=[];let count=0;
   if(!Array.isArray(documents)||documents.length>256)throw new Error('一次最多检查 256 个文档');
