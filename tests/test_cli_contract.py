@@ -45,8 +45,11 @@ def test_describe_reports_actual_renderer_presence_without_starting_it(capsys):
     code, report, _ = _json_command(['cli.describe'], capsys)
     assert code == 0
     renderer = report['renderer']
-    assert renderer['available'] == Path(renderer['executable']).is_file()
-    assert renderer['requiredFor'] == 'Mermaid real-render validation'
+    assert renderer['mode'] == 'syntax'
+    assert renderer['available'] is True
+    assert renderer['executable'] is None
+    assert renderer['optionalElectron']['available'] == Path(renderer['optionalElectron']['executable']).is_file()
+    assert renderer['requiredFor'] == 'Mermaid syntax validation'
 
 
 def test_source_read_contract_is_discoverable_and_rejects_ambiguous_location(tmp_path, capsys):

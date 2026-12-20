@@ -183,6 +183,7 @@ def test_renderer_startup_failure_reports_runtime_without_overwriting(tmp_path, 
     view = (root / 'WORKSPACE.md').read_bytes()
     executable = tmp_path / 'ASL Workspace.exe'
     executable.touch()
+    monkeypatch.setenv('ASL_HARNESS_MERMAID_MODE', 'electron')
     monkeypatch.setattr(mermaid, 'renderer_command', lambda: [str(executable), '--validate-mermaid'])
     monkeypatch.setattr(mermaid.subprocess, 'run', lambda *args, **kwargs: CompletedProcess(args[0], exit_code, stdout, ''))
     with pytest.raises(HarnessError) as error:
@@ -196,3 +197,40 @@ def test_renderer_startup_failure_reports_runtime_without_overwriting(tmp_path, 
     assert detail['exitCodeHex'] == f'0x{exit_code & 0xffffffff:08X}'
     assert file.read_bytes() == original
     assert (root / 'WORKSPACE.md').read_bytes() == view
+
+
+def test_syntax_validator_works_without_electron_and_accepts_asl_annotations(tmp_path, monkeypatch):
+    from asl_harness import mermaid
+    monkeypatch.delenv('ASL_HARNESS_MERMAID_MODE', raising=False)
+    # Prove zero subprocess/Electron invocation in default syntax mode
+    def forbid_subprocess(*args, **kwargs):
+        raise AssertionError('Default Mermaid validation must not spawn Electron or subprocesses')
+    monkeypatch.setattr(mermaid.subprocess, 'run', forbid_subprocess)
+    monkeypatch.setattr(mermaid, 'renderer_command', lambda: [str(tmp_path / 'missing-electron.exe'), '--validate-mermaid'])
+
+    valid_doc = (
+        '# 创作者工作流\n\n'
+        '```mermaid\n'
+        'flowchart LR\n'
+        '%% asl-layout {"nodes":{"skill_a":{"x":12,"y":24}}}\n'
+        '%% asl-bind skill_a=creator\n'
+        '  subgraph core["核心长文主链"]\n'
+        '    skill_a["选题与采访"] -->|定稿素材| skill_b["排版发布"]\n'
+        '  end\n'
+        '```\n'
+    )
+    report = mermaid.validate_documents([{'file': 'MODE.md', 'text': valid_doc}])
+    assert report['ok'] is True
+    assert report['rendered'] == 1
+    assert report['mode'] == 'syntax'
+
+    for bad_label, bad_doc in [
+        ('empty', '```mermaid\n   \n%% only comment\n```\n'),
+        ('unclosed-fence', '# 断块\n```mermaid\nflowchart LR\n A --> B\n'),
+        ('unclosed-subgraph', '```mermaid\nflowchart LR\n subgraph s\n  A --> B\n```\n'),
+        ('unknown-header', '```mermaid\nnotADiagram\n A --> B\n```\n'),
+        ('dangling-arrow', '```mermaid\nflowchart LR\n A -->\n```\n'),
+    ]:
+        with pytest.raises(HarnessError, match='Parse error') as exc:
+            mermaid.validate_documents([{'file': f'{bad_label}.md', 'text': bad_doc}])
+        assert exc.value.code == 'MERMAID_RENDER_FAILED', bad_label
