@@ -34,6 +34,7 @@ test('isolated Electron: native create/edit, complete skill, rejection and navig
     const file=path.join(workspace,'modes',id,'MODE.md');
     assert.match(await fs.readFile(file,'utf8'),/```mermaid/);
     await page.locator('.architecture-section g.node[role=button]').first().click();
+    await page.getByRole('button',{name:'打开技能 ↗',exact:true}).click();
     await page.locator('.skill-canvas-panel .markdown-content').waitFor();
     assert.equal(await page.locator('.skill-file-panel').count(),0);
     await page.getByRole('button',{name:'技能逻辑架构',exact:true}).click();
@@ -65,6 +66,7 @@ test('isolated Electron: native create/edit, complete skill, rejection and navig
       await page.locator('.architecture-section .mermaid-drawing svg').waitFor();
       assert.ok((await fs.readFile(file,'utf8')).includes(source));
       await page.locator('.architecture-section g[data-asl-node="skill_product_analysis"],.architecture-section g[id*="state-skill_product_analysis-"]').first().click();
+      await page.getByRole('button',{name:'打开技能 ↗',exact:true}).click();
       await page.locator('.skill-canvas-panel .markdown-content').waitFor();
       await page.getByRole('button',{name:'技能逻辑架构',exact:true}).click();
       await page.locator('.skill-canvas-graph').evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished.catch(()=>{}))));

@@ -82,6 +82,8 @@ test('native diagrams edit in place and persist semantic drag, context actions a
     await edit(page.locator('.architecture-section .mermaid-drawing g.node[id*="state-skill_product_analysis-"]'),'事实研究');
     await page.waitForFunction(()=>!document.querySelector('.mermaid-edit[aria-busy="true"],.mermaid-viewport[inert]'));
     await page.locator('.architecture-section .mermaid-drawing g.node[id*="state-skill_source_research-"]').click();
+    assert.equal(await page.locator('.skill-canvas-panel').count(),0,'单击只选中节点');
+    await page.getByRole('button',{name:'打开技能 ↗',exact:true}).click();
     await page.locator('.skill-canvas-panel .markdown-content').waitFor();
     await page.getByRole('button',{name:'技能逻辑架构',exact:true}).click();
     await page.locator('.skill-canvas-graph').evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished.catch(()=>{}))));

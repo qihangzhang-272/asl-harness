@@ -85,7 +85,7 @@
 .mermaid-open-skill{position:absolute;z-index:4;border:1px solid #d7e3f7;border-radius:8px;background:var(--surface,#fff);color:var(--diagram-accent);padding:5px 9px;box-shadow:0 3px 12px #25365014;font:inherit;font-size:12px;line-height:1.6;cursor:pointer;animation:mermaid-tool-arrive 160ms var(--diagram-ease)}
 @keyframes mermaid-tool-arrive{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 .mermaid-open-skill[hidden],.mermaid-marquee[hidden]{display:none}
-.mermaid-drawing [data-select-key].is-selected:is(path,text),.mermaid-drawing [data-select-key].is-selected :is(rect,polygon,circle,path.label-container){stroke:#2e66ce!important;stroke-width:2px!important}
+.mermaid-drawing [data-select-key].is-selected:is(path,text):not(.mermaid-edge-hit),.mermaid-drawing [data-select-key].is-selected :is(rect,polygon,circle,path.label-container){stroke:#2e66ce!important;stroke-width:2px!important}
 .mermaid-drawing [data-select-key].is-selected .mermaid-port{opacity:1}
 .mermaid-shortcut-panel{position:absolute;right:16px;bottom:62px;z-index:8;width:min(440px,calc(100% - 32px));max-height:calc(100% - 80px);overflow:auto;padding:16px 18px;background:var(--surface,#fff);border:1px solid var(--line,#d3d5d9);border-radius:12px;box-shadow:0 8px 32px #1d1d1f18;color:var(--ink,#1d1d1f);font-size:12px}
 .mermaid-shortcut-panel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}

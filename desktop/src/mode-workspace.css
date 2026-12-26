@@ -139,3 +139,4 @@
 }
 .mode-workspace-native { flex: 1; min-height: 0; overflow: auto; padding: 8px; }
 .mode-workspace-native .skill-canvas { min-height: 360px; }
+.mode-workspace-native .skill-canvas :is(.mermaid-view, .mermaid-tools) { margin-bottom: 0; }

@@ -5,7 +5,7 @@ const os=require('node:os');
 const path=require('node:path');
 const {launch,dispose}=require('./fixture.cjs');
 
-test('large diagrams open as an overview and restore readable size without changing authored content',{timeout:120000},async t=>{
+test('large diagrams open at 100%, fit on demand and restore readable size without changing authored content',{timeout:120000},async t=>{
   const library=await fs.mkdtemp(path.join(os.tmpdir(),'asl-reading-'));
   t.after(()=>fs.rm(library,{recursive:true,force:true}));
   await fs.cp(path.join(__dirname,'../../examples/personal-environment'),library,{recursive:true});
@@ -19,12 +19,17 @@ test('large diagrams open as an overview and restore readable size without chang
     await page.getByRole('tab',{name:'阅读验收',exact:true}).click();
     const viewport=page.locator('.architecture-section .mermaid-viewport');
     await viewport.locator('svg').waitFor();
-    await page.getByRole('button',{name:'按原始大小阅读',exact:true}).waitFor();
-    await page.waitForFunction(()=>{const el=document.querySelector('.architecture-section .mermaid-viewport');return el&&el.scrollWidth<=el.clientWidth+2;});
-    await page.getByRole('button',{name:'按原始大小阅读',exact:true}).click();
-    assert.equal(await page.getByRole('button',{name:'按原始大小阅读',exact:true}).innerText(),'100%');
+    const scale=page.getByRole('button',{name:'按原始大小阅读',exact:true});
+    const fit=page.getByRole('button',{name:'全图概览并复位',exact:true});
+    assert.equal(await scale.innerText(),'100%','大图默认以原始大小阅读');
+    assert.ok(await viewport.evaluate(el=>el.scrollWidth>el.clientWidth+2));
+    await fit.click();
+    await page.waitForFunction(()=>{const el=document.querySelector('.architecture-section .mermaid-viewport');return el&&!el.inert&&el.scrollWidth<=el.clientWidth+2;});
+    assert.ok(parseInt(await scale.innerText(),10)<100);
+    await scale.click();
+    assert.equal(await scale.innerText(),'100%');
     await viewport.evaluate(el=>el.scrollLeft=el.scrollWidth);
-    await page.getByRole('button',{name:'全图概览并复位',exact:true}).click();
+    await fit.click();
     await page.waitForFunction(()=>{const el=document.querySelector('.architecture-section .mermaid-viewport');return el&&!el.inert&&el.scrollLeft===0&&el.scrollWidth<=el.clientWidth+2;});
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(920,740));
     await page.waitForFunction(()=>{const el=document.querySelector('.architecture-section .mermaid-viewport');return innerWidth===920&&el.scrollWidth<=el.clientWidth+2;});

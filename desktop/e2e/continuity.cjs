@@ -110,7 +110,7 @@ test('a new Skill draft uses the same leave protection as an existing file',{tim
   } finally {await page.close();await app.close();}
 });
 
-test('retrying the initial library restores normal navigation persistence',{timeout:60000},async()=>{
+test('retrying the initial library restores normal navigation persistence',{timeout:60000},async t=>{
   const {app,page,workspace,run,errors}=await launch();
   try {
     await app.evaluate(({ipcMain})=>{
@@ -127,7 +127,10 @@ test('retrying the initial library restores normal navigation persistence',{time
     await page.locator('.mode-library-overview').waitFor();
     await page.getByRole('button',{name:'全部技能',exact:true}).first().click();
     await page.getByRole('textbox',{name:'搜索技能',exact:true}).fill('恢复后的搜索');
-    await page.waitForFunction(async root=>{const view=(await window.asl.initial()).value.views[root];return view?.query==='恢复后的搜索'&&view.page==='skills';},workspace,{timeout:3000});
+    await t.waitFor(async()=>{
+      const view=(await page.evaluate(()=>window.asl.initial())).value.views[workspace];
+      assert.equal(view?.query,'恢复后的搜索');assert.equal(view.page,'skills');
+    },{timeout:3000});
     assert.equal(JSON.parse(await fs.readFile(path.join(run,'home/app/libraries.json'),'utf8')).views[workspace].page,'skills');
     assert.deepEqual(errors,[]);
   } finally {await page.close();await app.close();}
@@ -162,7 +165,7 @@ test('background discovery cannot replace the explicitly selected directory',{ti
   } finally {await page.close();await app.close();}
 });
 
-test('cloud navigation preserves local position and refresh keeps the same repository skill', {timeout:120000},async()=>{
+test('cloud navigation preserves local position and refresh keeps the same repository skill', {timeout:120000},async t=>{
   const {app,page,workspace,run,errors}=await launch();
   const url='https://github.com/qa/continuity',preferences=path.join(run,'home/app/libraries.json');
   try {
@@ -189,6 +192,7 @@ test('cloud navigation preserves local position and refresh keeps the same repos
     await page.locator('.source-tree button').filter({hasText:'Creator Studio'}).click();
     await page.locator('.mode-page').waitFor();
     await page.locator('.architecture-section g.node[role=button]').first().click();
+    await page.getByRole('button',{name:'打开技能 ↗',exact:true}).click();
     await page.locator('.skill-canvas-panel .markdown-content').waitFor();
     await page.locator('.cloud-source>.source-heading').click();
     await page.locator('.source-library .repository-tabs').waitFor();
@@ -198,7 +202,7 @@ test('cloud navigation preserves local position and refresh keeps the same repos
     await page.locator('.skill-canvas-panel .markdown-content').waitFor();
     await page.getByRole('button',{name:'全部技能',exact:true}).first().click();
     await page.getByRole('textbox',{name:'搜索技能',exact:true}).fill('Product');
-    await page.waitForFunction(async root=>{const r=await window.asl.initial();return r.value.views[root]?.query==='Product';},workspace);
+    await t.waitFor(async()=>assert.equal((await page.evaluate(()=>window.asl.initial())).value.views[workspace]?.query,'Product'),{timeout:3000});
     const local=JSON.parse(await fs.readFile(preferences,'utf8')).views[workspace];
     await page.locator('.cloud-source>.source-heading').click();
     assert.equal(await page.getByRole('img',{name:'附件',exact:true}).getAttribute('src'),'https://github.com/user-attachments/assets/example');
@@ -214,7 +218,7 @@ test('cloud navigation preserves local position and refresh keeps the same repos
     assert.equal(await page.getByRole('textbox',{name:'搜索技能',exact:true}).inputValue(),'Product');
     await page.locator('.cloud-source>.source-heading').click();
     await page.locator('.source-library').waitFor();
-    await page.waitForFunction(async()=>!!(await window.asl.initial()).value.activeSource);
+    await t.waitFor(async()=>assert.equal((await page.evaluate(()=>window.asl.initial())).value.activeSource?.url,url),{timeout:3000});
     await page.reload();
     await page.getByText('选中的技能。',{exact:true}).waitFor();
     await page.locator('.read-status').waitFor({state:'detached',timeout:60000});
@@ -275,6 +279,7 @@ test('first launch discovers local skills and a chosen Mode library without Agen
     await page.locator('.local-mode-row').filter({hasText:'Creator Studio'}).click();
     await page.locator('.mode-page h1').filter({hasText:'Creator Studio'}).waitFor();
     await page.locator('.architecture-section g.node[role=button]').click();
+    await page.getByRole('button',{name:'打开技能 ↗',exact:true}).click();
     await page.locator('.skill-canvas-panel .markdown-content').waitFor();
     await page.getByRole('button',{name:'发现',exact:true}).first().click();
     await page.getByRole('button',{name:'粘贴 GitHub 链接',exact:true}).click();

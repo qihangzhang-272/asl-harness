@@ -301,7 +301,7 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
-    :is(.asl-ws,.asl-desktop) .mermaid-open-skill {
+    :is(.asl-ws,.asl-desktop) .mermaid-open-skill:not([hidden]) {
       display: inline-flex;
       align-items: center;
       gap: 4px;

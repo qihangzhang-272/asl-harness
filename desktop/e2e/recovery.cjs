@@ -86,7 +86,7 @@ test('direct canvas deletion, rename, connection and drag share undo/redo, while
   const node=id=>page.locator(`g.node[data-canvas-node="${id}"]`);
   async function history(label){
     await page.locator('.mermaid-viewport').click({button:'right',position:{x:12,y:12}});
-    await page.getByRole('menuitem',{name:label,exact:true}).click();await ready(page);
+    await page.getByRole('menuitem',{name:label==='撤销'?'撤销 Ctrl Z':'重做 Ctrl Shift Z',exact:true}).click();await ready(page);
   }
   try{
     await open(page);const original=await fs.readFile(file,'utf8');
@@ -107,7 +107,7 @@ test('direct canvas deletion, rename, connection and drag share undo/redo, while
     await page.getByRole('button',{name:'刷新技能库',exact:true}).click();await ready(page);
     await page.getByText('外部 Agent 的修改',{exact:true}).waitFor({state:'attached'});
     await page.locator('.mermaid-viewport').click({button:'right',position:{x:12,y:12}});
-    assert.equal(await page.getByRole('menuitem',{name:'重做',exact:true}).count(),0);
+    assert.equal(await page.getByRole('menuitem',{name:'重做 Ctrl Shift Z',exact:true}).count(),0);
     assert.match(await fs.readFile(file,'utf8'),/外部 Agent 的修改/);
     assert.deepEqual(errors,[]);console.log('直接画板历史：'+run);
   }finally{await dispose(app);}
@@ -201,7 +201,8 @@ test('a first Mode can be created and reopened from an ordinary complete Skill, 
     await assert.rejects(fs.stat(path.join(source,'SOURCE.md')),/ENOENT/);
     assert.equal((await fs.readdir(path.join(target,'modes'))).length,1);
     await page.reload();await page.locator('.mode-page').waitFor();
-    await page.locator('g.node[data-canvas-node="skill_reading"]').click();await page.locator('.package-rendered').waitFor();
+    await page.locator('g.node[data-canvas-node="skill_reading"]').click();
+    await page.getByRole('button',{name:'打开技能 ↗',exact:true}).click();await page.locator('.package-rendered').waitFor();
     assert.match(await page.locator('.package-rendered').innerText(),/保留完整内容/);
     assert.deepEqual(errors,[]);await page.screenshot({path:path.join(run,'first-mode.png')});console.log('无 Agent 首次创建：'+run);
   }catch(error){console.error(run,await page.locator('body').innerText());throw error;}
@@ -217,7 +218,8 @@ test('external Mode archival preserves an open file draft until confirmed discar
     await page.getByRole('button',{name:'刷新技能库',exact:true}).click();
     await page.locator('.source-tree button').filter({hasText:'Second'}).waitFor();
     await page.locator('.source-tree button').filter({hasText:'Creator Studio'}).click();
-    await page.locator('.architecture-section g.node[role=button]').first().click();await page.locator('.package-rendered').waitFor();
+    await page.locator('.architecture-section g.node[role=button]').first().click();
+    await page.getByRole('button',{name:'打开技能 ↗',exact:true}).click();await page.locator('.package-rendered').waitFor();
     await page.getByRole('button',{name:'编辑',exact:true}).click();
     await page.getByRole('textbox',{name:'文件内容',exact:true}).fill('外部归档不能丢掉我的草稿');
     const {runCore}=require('../bridge.cjs'),options={executable:packagedCore()};

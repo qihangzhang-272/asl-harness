@@ -32,7 +32,13 @@ export function attachCanvasControls(viewport,entries,canvas,state,options){
     }
     const item=selection()[0],entry=item&&byKey.get(selectionKey(item));
     open.hidden=state.keys.length!==1||!options.canOpen(item)||!!gesture||space||state.tool==='hand';
-    if(!open.hidden){const rect=entry.element.getBoundingClientRect(),box=viewport.getBoundingClientRect();open.style.left=`${Math.max(8,Math.min(box.width-120,rect.right-box.left-110))}px`;open.style.top=`${Math.max(8,Math.min(box.height-36,rect.top-box.top-34))}px`;}
+    if(!open.hidden){
+      const rect=entry.element.getBoundingClientRect(),box=viewport.getBoundingClientRect();
+      const height=open.offsetHeight,above=rect.top-box.top-height-4;
+      const top=above>=8?above:rect.bottom-box.top+4;
+      open.style.left=`${Math.max(8,Math.min(box.width-120,rect.right-box.left-110))}px`;
+      open.style.top=`${Math.max(8,Math.min(box.height-height-8,top))}px`;
+    }
     viewport.dataset.tool=space?'hand':state.tool;
   }
   function select(keys,restored=false){state.keys=[...new Set(keys)].filter(key=>byKey.has(key));paint();options.onSelection(selection(),restored);}

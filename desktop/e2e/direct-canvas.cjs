@@ -4,6 +4,7 @@ const {launch,packagedCore,dispose}=require('./fixture.cjs');
 const {runCore}=require('../bridge.cjs');
 
 test('flow nodes follow the pointer; ports snap, edges delete, and geometry round-trips',{timeout:600000},async()=>{
+ const {diagramsIn,readLayout,flowchartItems}=await import('../../packages/asl-canvas/src/mermaid-document.mjs');
  const output=await fs.mkdtemp(path.join(os.tmpdir(),'asl-direct-canvas-')),library=path.join(output,'library');
  await fs.cp(path.join(__dirname,'../../examples/personal-environment'),library,{recursive:true});
  const file=path.join(library,'modes/creator-studio/MODE.md');
@@ -19,7 +20,6 @@ test('flow nodes follow the pointer; ports snap, edges delete, and geometry roun
    });
   }
  });
- const {diagramsIn,readLayout,flowchartItems}=await import('../src/mermaid-document.mjs');
  const node=id=>page.locator(`.architecture-section g.node[data-canvas-node="${id}"]`);
  const ready=()=>page.waitForFunction(()=>!document.querySelector('.mermaid-viewport[inert],.mermaid-edit[aria-busy="true"]'),null,{timeout:120000});
  const diagram=async()=>diagramsIn(await fs.readFile(file,'utf8')).find(d=>d.title==='直接操作验收').source;
@@ -85,11 +85,11 @@ test('flow nodes follow the pointer; ports snap, edges delete, and geometry roun
   const reverse=await connect('left','right','pitch','company');
   const forwardPoint=await midpoint(flowchartItems(await diagram()).edges[0].renderId),reversePoint=await midpoint(reverse);
   assert.ok(Math.hypot(forwardPoint.x-reversePoint.x,forwardPoint.y-reversePoint.y)>18,'反向边也必须独立可选');
-  const core={executable:packagedCore()};
+  const core={executable:packagedCore(),env:{ASL_HARNESS_MERMAID_MODE:'electron'}};
   const mode=(await runCore('catalog',{workspace},core)).modes.find(m=>m.id==='creator-studio');
   const invalid=mode.document.replace(/%% asl-layout [^\r\n]+/,'%% asl-layout {"nodes":{"foreign":{"x":0,"y":0}},"edges":{}}');
   const before=await fs.readFile(file,'utf8');
-  await assert.rejects(runCore('edit',{workspace,request:{operation:'mode.save',id:mode.id,expected:mode.fingerprint,document:invalid,skills:mode.roots},apply:true},core));
+  await assert.rejects(runCore('edit',{workspace,request:{operation:'mode.save',id:mode.id,expected:mode.fingerprint,document:invalid,skills:mode.roots},apply:true},core),{code:'MERMAID_RENDER_FAILED',message:/画板布局无效/});
   assert.equal(await fs.readFile(file,'utf8'),before,'CLI 渲染门控拒绝坏布局，不污染原文');
   assert.deepEqual(errors,[]);console.log('直接操作验收：'+run);
  }catch(error){console.error(run,errors);await page.screenshot({path:path.join(run,'failure.png')});throw error;}
@@ -109,6 +109,7 @@ test('starting a drag cancels a pending Skill click instead of opening the readi
   const node=page.locator('g.node[data-canvas-node="skill_source_research"]');await node.waitFor();
   await page.waitForFunction(()=>!document.querySelector('.mermaid-viewport[inert]'));
   await node.scrollIntoViewIfNeeded();const rect=await node.boundingBox(),x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+  assert.equal(await page.locator('.mermaid-open-skill').isVisible(),false);
   await page.mouse.click(x,y);
   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+24,y+16,{steps:4});
   // Hold past the single-click delay while a real mouse drag is active.
@@ -119,7 +120,7 @@ test('starting a drag cancels a pending Skill click instead of opening the readi
   await page.getByRole('button',{name:'全部技能',exact:true}).first().click();
   await page.locator('.source-tree button').filter({hasText:'Creator Studio'}).first().click();
   await page.getByRole('tab',{name:'连续操作',exact:true}).click();await node.waitFor();
-  await node.click();await page.locator('.skill-canvas-panel').waitFor();
+  await node.click();await page.getByRole('button',{name:'打开技能 ↗',exact:true}).click();await page.locator('.skill-canvas-panel').waitFor();
   await page.getByRole('button',{name:'技能逻辑架构',exact:true}).click();
   await page.locator('.skill-canvas-graph').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{}))));
   await page.waitForFunction(()=>!document.querySelector('.mermaid-viewport[inert]'));

@@ -62,6 +62,7 @@ test('all navigation rails resize, retain preferences, cancel safely and leave r
     assert.ok(Math.abs((await guide.boundingBox()).width-guideWidth)<2);
     await page.locator('.source-tree button').filter({hasText:'Creator Studio'}).first().click();
     await page.locator('.architecture-section g.node[role=button]').first().click();
+    await page.getByRole('button',{name:'打开技能 ↗',exact:true}).click();
     await page.locator('.skill-canvas-panel .package-rendered').waitFor();
     assert.equal(Number(await handle.getAttribute('aria-valuenow')),fileWidth,'同一文件目录在画板浮层中沿用宽度');
     await resize('调整技能文件目录宽度',-30);
