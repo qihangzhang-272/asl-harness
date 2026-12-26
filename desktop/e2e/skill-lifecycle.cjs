@@ -3,8 +3,10 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
 const {execFileSync}=require('node:child_process');
 const {launch,dispose}=require('./fixture.cjs');
 
-async function sample(){
+async function sample(t){
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'asl-mechanisms-')),library=path.join(root,'library');
+  // Windows can hold the temporary library briefly after the last Git operation.
+  t.after(()=>fs.rm(root,{recursive:true,force:true,maxRetries:5}));
   await fs.cp(path.join(__dirname,'../../examples/personal-environment'),library,{recursive:true});
   await fs.cp(path.join(library,'skills/source-research'),path.join(library,'skills/spare-research'),{recursive:true});
   const spare=path.join(library,'skills/spare-research/SKILL.md');
@@ -23,8 +25,7 @@ async function sample(){
 }
 
 test('usage, feedback responsibility and linked diff stay in the existing files',{timeout:120000},async t=>{
-  const sampleData=await sample(),{root,library,source,revision,git}=sampleData;
-  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const sampleData=await sample(t),{library,source,revision,git}=sampleData;
   const original=await fs.readFile(source),head=git('rev-parse','HEAD');
   const {app,page,errors}=await launch({library});
   try{
@@ -70,7 +71,7 @@ test('usage, feedback responsibility and linked diff stay in the existing files'
 });
 
 test('Skill retirement previews and native cancellation preserve the complete package, then archive restores it',{timeout:120000},async t=>{
-  const {root,library}=await sample();t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const {library}=await sample(t);
   const skill=path.join(library,'skills/spare-research'),original=await fs.readFile(path.join(skill,'SKILL.md'));
   const {app,page,errors}=await launch({library});
   try{
@@ -98,7 +99,7 @@ test('Skill retirement previews and native cancellation preserve the complete pa
 });
 
 test('Skill saves show affected Modes before writing and Mode attachments open through the real bridge',{timeout:120000},async t=>{
-  const {root,library,source}=await sample();t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const {root,library,source}=await sample(t);
   const {app,page,errors}=await launch({library});
   try{
     const project=path.join(root,'project');await fs.mkdir(project);
@@ -132,7 +133,7 @@ test('Skill saves show affected Modes before writing and Mode attachments open t
 });
 
 test('a selected replacement is compared file by file and native cancellation keeps local edits',{timeout:120000},async t=>{
-  const {root,library,source}=await sample();t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const {root,library,source}=await sample(t);
   const candidate=path.join(root,'candidate');
   await fs.cp(path.dirname(source),candidate,{recursive:true});
   await fs.appendFile(path.join(candidate,'SKILL.md'),'\n候选版本增加一条核验要求。\n');
