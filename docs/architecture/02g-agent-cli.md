@@ -4,7 +4,7 @@
 
 ## 管理入口
 
-CLI 沿用 `asl-harness`；随 Windows 包提供 `resources/core/asl-harness.exe`。不要求打开 App 窗口，也不创建后台 Agent。完整功能的运行依赖由 `cli.describe` 报告；含图验收仍需要随包的离线 Mermaid 渲染器，单独安装 Python 核心不等于带齐渲染运行时。
+CLI 沿用 `asl-harness`；随 Windows 包提供 `resources/core/asl-harness.exe`。不要求打开 App 窗口，也不创建后台 Agent。用实际入口执行 `cli.describe` 查看核心版本与协议。源码默认做 Mermaid 语法检查。需要完整渲染时，在该进程设置 `ASL_HARNESS_MERMAID_MODE=electron`，并检查返回的 `rendered` 数量。DeepSeek 的核心选择顺序见[插件配置](../../plugins/dsh-asl-workspace/README.md)。
 
 - `cli.describe`：从真实命令和操作字段返回机器可读契约，不维护第二份命令注册表。
 - `environment.discover` / `skill.scan`：有界发现；不遍历全盘账号和聊天记录。

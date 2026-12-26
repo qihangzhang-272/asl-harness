@@ -54,10 +54,10 @@ dsh plugin --profile desktop add <本地 tgz 路径>
   config:
     sourceRoot: C:/path/to/asl-harness
     environment: C:/path/to/agent-skill-library
-    coreExecutable: C:/path/to/asl-harness.exe
+    python: C:/path/to/python.exe
 ```
 
-`coreExecutable` 使用带 Mermaid 渲染校验的正式核心。开发时也可配置 `python`。连接和工具权限沿用 DSH，未连接时显示原因及重试入口。
+源码模式只配置 `python`，该解释器需具备项目依赖。若指定 `coreExecutable` 或设置了 `ASL_CORE_EXECUTABLE`，桥接程序会优先调用该可执行文件。桌面包 0.5.19 的核心只支持 `paradigms`，读取使用 `workflows` 的库时会漏掉相关 Mode。切换后用同一核心运行 `environment.catalog`，核对 Mode 列表和 `issues`。连接和工具权限沿用 DSH。
 
 ## 技能预览、目录与产物
 

@@ -1,8 +1,8 @@
 # Master · 总架构图
 
-回答：一个独立 App 怎样管理、分享并培养工作环境，又怎样让不同 Agent 真正使用它？
+个人技能和 Mode 保存在何处？管理端如何读写它们？哪些宿主能直接使用它们？
 
-> **产品目标：切换的不是一组提示词，而是一套工作环境。** App 是用户入口；Environment 是可编辑、可带走的内容；Harness 是管理与适配底座；Codex、Claude Code、DeepSeek Harness 仍负责实际工作。下图的连线是所有权、数据与反馈关系，不是业务执行顺序。绿色为现有能力，橙色为本次补齐的设计、尚未实现的产品能力。
+> 管理入口包括 DeepSeek 原生工作区和已有的桌面 App。它们通过配置选定的 Harness 核心读写内容。Codex、Claude Code 和 DeepSeek Harness 负责实际执行。连线表示数据和操作关系，绿色表示已实现，橙色表示部分完成或待验收。
 
 本机日常内容收敛到 `libraries/agent-skill-library`，直接保留原 GitHub 历史；Personal Harness 与旧写作检出不再是第二套活动真源。公共 GitHub 版本与本地未发布修改仍有边界，不自动上传。Mode 的多种 Mermaid 图型共用原生渲染、视觉规则与画布；语法表达不同视角，不新增业务对象或调度层。迁移及可读性验收事实见 View 9。
 
@@ -10,7 +10,7 @@
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Microsoft YaHei","fontSize":"16px","clusterBkg":"#f8fafc","clusterBorder":"#cbd5e1"},"flowchart":{"nodeSpacing":35,"rankSpacing":55,"curve":"basis"}}}%%
 flowchart TB
     USER["用户<br/>管理自己的工作环境，继续用熟悉的 Agent"]
-    APP["独立 ASL App · Windows 便携版<br/>模式 / 技能图 / 偏好与记录 / 导入 / 更新 / Agent 配置<br/>本地文件可读写；完整跨机运行验收待补"]
+    APP["独立 ASL App · 维护冻结<br/>模式 / 技能图 / 偏好与记录 / 导入 / 更新 / Agent 配置<br/>本地文件可读写；完整跨机运行验收待补"]
 
     subgraph SUPPLY["外部供给"]
         SOURCES["GitHub / 公开插件目录 / KOL 推荐<br/>Agent Skill Library 装填版 / 他人环境包"]
@@ -20,7 +20,7 @@ flowchart TB
         INTAKE["导入与安装协调 · 部分实现<br/>本机 / GitHub 发现 → 添加到 Mode<br/>配套内容提示；不自动安装或拆分"]
         UPSTREAM["公共库浏览与来源追踪<br/>有界只读快照支持续读，刷新失败保留旧内容<br/>云端供比较；采用后本地 Mode 独立演进"]
         PORTABLE["可迁移包 · 内容往返已实现<br/>Mode + 完整 Skill + 指纹清单<br/>运行依赖安装与连接待补"]
-        CORE["App / Agent 共用 Harness CLI<br/>只读隔离坏条目并报告；正式写入严格校验<br/>实际渲染、协作写锁、指纹与异常回滚"]
+        CORE["App / Agent 共用 Harness CLI<br/>只读隔离坏条目并报告；正式写入严格校验<br/>语法检查、可选渲染、写锁、指纹与异常回滚"]
         EDIT["内容管理 · 验收范围见 View 9<br/>库路径 + Mode ID 隔离身份；列表可返回<br/>技能栏 + 画布原位编辑 / 独立文档标签<br/>Mode 创建 / 修改 / 复制 / 归档；完整包文件编辑"]
         STEWARD["当前 Agent 的环境整理<br/>通过 CLI 组织 Mode；修改 Skill 先确认<br/>失败读取定位后修正；App 不启动第二个模型"]
         SETUP["本机配置与运行检查 · 代码已有<br/>保留配置告警；读取 SKILL / SOURCE 运行要求<br/>用户可交回原生 Agent；配置不等于实测通过"]
@@ -35,7 +35,7 @@ flowchart TB
         MODES["Mode · 工作目的与场景环境<br/>不是个人 / 职业；同一人有多个 Mode<br/>选择完整 Skill 子图，不保存固定执行顺序"]
         SKILLS["完整 Skill 包 · 已有<br/>方法 / scripts / assets / references<br/>SOURCE / 必要原生依赖说明"]
         CONTEXT["工作偏好与明确反馈 · 受控读写已有<br/>PROFILE / feedback 原文件；默认不分享<br/>经验关联与自动培养待实现"]
-        MAP["Mode 技能架构 · 验收见 View 9<br/>v0.4 范式成员；完整 Skill 是节点<br/>Mermaid 原文 → 官方画板；右键添加 / 拖动连线<br/>点击节点 → 主区域技能文件 + 右上悬浮原图<br/>双击原位修改 → 共用渲染门控；失败保留旧文件"]
+        MAP["Mode 技能架构 · 验收见 View 9<br/>v0.4 范式成员；完整 Skill 是节点<br/>Mermaid 原文 → 官方画板；右键添加 / 拖动连线<br/>选中节点 → 打开关联技能<br/>双击原位修改 → 共用渲染门控；失败保留旧文件"]
         ROOT --> MODES
         MODES -->|范式或通用能力归属覆盖全部成员| MAP
         MODES -->|显式选择能力| SKILLS
@@ -54,25 +54,23 @@ flowchart TB
         DSH["DeepSeek Harness<br/>Mode → Preset<br/>依赖 → Profile / Bundle"]
         CC["Claude Code<br/>项目 / 当前用户的 Skills 与指令<br/>原生 Plugin / MCP / 模型配置"]
         CX["Codex App<br/>项目 / 当前用户的 Skills 与指令<br/>原生 Plugin / MCP / 模型配置"]
-        WB["WorkBuddy<br/>项目 .codebuddy/skills + CODEBUDDY.md<br/>文件投影已测；原生会话待验收"]
         FUTURE["千问办公 / 豆包工作 / OpenCode / Cursor<br/>Hermes / OpenClaw 等目标宿主<br/>原生接口须逐个核实，尚未实现兼容"]
         PROJECTION["投影、Preset 与配置回执<br/>派生物，不是内容真源"]
         ADAPTER --> DSH
         ADAPTER --> CC
         ADAPTER --> CX
-        ADAPTER --> WB
         ADAPTER -.后续.-> FUTURE
         DSH --> PROJECTION
         CC --> PROJECTION
         CX --> PROJECTION
-        WB --> PROJECTION
     end
 
     HOST["当前 Host · 唯一业务执行者<br/>原生模型、工具、会话、权限和 Agent Loop"]
     CASE["当前任务与交付<br/>素材 / 工作文件 / 产物"]
     HOOK["已有原生 Hook 接线<br/>检查当前 Mode 与投影<br/>实际激活仍须验收"]
-    DSH_UI["DeepSeek 内的 ASL 管理入口 · 后续<br/>作为原生插件使用同一环境和管理机制"]
+    DSH_UI["DeepSeek 原生工作区<br/>共享画板与技能编辑<br/>桥接程序选择安装版核心或 Python 源码"]
 
+    USER --> DSH_UI
     USER --> APP
     APP -->|管理操作| INTAKE
     APP -->|可取消读取，不锁住导航| LOCAL
@@ -117,7 +115,8 @@ flowchart TB
     CORE -->|同一门控通过后正式写入| ROOT
     ROOT -->|选择公开内容| PORTABLE
     PORTABLE -.分享后可再采用.-> SOURCES
-    DSH_UI -.复用同一入口.-> INTAKE
+    DSH_UI -->|读取目录与保存| CORE
+    MAP -.共享画板.-> DSH_UI
 
     classDef locked fill:#dbeafe,stroke:#2563eb,color:#1e3a8a,stroke-width:2px;
     classDef done fill:#dcfce7,stroke:#16a34a,color:#14532d;
@@ -125,8 +124,8 @@ flowchart TB
     classDef generated fill:#f3f4f6,stroke:#6b7280,color:#1f2937,stroke-dasharray:4 3;
     classDef external fill:#f5f3ff,stroke:#7c3aed,color:#4c1d95;
     class USER,HOST,ROOT,MODES locked;
-    class SKILLS,CORE,EDIT,STEWARD,CASE,SETUP,UPSTREAM,LOCAL,MCPEDIT,CONNECTIONS,CONTEXT done;
-    class APP,INTAKE,PORTABLE,LEARN,MODEL,ADAPTER,DSH,CC,CX,WB,FUTURE,HOOK,DSH_UI pending;
+    class SKILLS,CORE,EDIT,STEWARD,CASE,SETUP,UPSTREAM,LOCAL,MCPEDIT,CONNECTIONS,CONTEXT,DSH_UI done;
+    class APP,INTAKE,PORTABLE,LEARN,MODEL,ADAPTER,DSH,CC,CX,FUTURE,HOOK pending;
     class PROJECTION,MAP generated;
     class SOURCES,RUNTIME external;
 
